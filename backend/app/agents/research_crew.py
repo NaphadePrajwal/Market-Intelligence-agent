@@ -4,17 +4,23 @@ Two-agent sequential pipeline using pure LangChain (no crewai package required).
 
 All crewai 0.x versions bundle embedchain/chromadb as mandatory deps, causing
 multi-GB installs and timeout failures. This implementation provides identical
-functionality using langchain AgentExecutor — same @tool decorator, same ChatGroq
-LLM, same sequential Researcher → Writer flow, zero dependency bloat.
+functionality using langchain AgentExecutor - same @tool decorator, same ChatGroq
+LLM, same sequential Researcher -> Writer flow, zero dependency bloat.
 
 Public API:
     run_market_research(topic: str) -> str
 """
 
+import io
 import os
 import re
+import sys
 from datetime import datetime
 from pathlib import Path
+
+# Guarantee UTF-8 I/O in every thread on Windows before LangChain is imported.
+os.environ.setdefault("PYTHONIOENCODING", "utf-8")
+os.environ.setdefault("PYTHONUTF8", "1")
 
 from dotenv import load_dotenv
 from langchain.agents import AgentExecutor, create_openai_tools_agent
@@ -30,9 +36,21 @@ _ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 load_dotenv(dotenv_path=_ENV_FILE, override=True)
 
 
-# ── Report persistence directory ──────────────────────────────────────────────
+# ?? Report persistence directory ??????????????????????????????????????????????
 REPORTS_DIR = Path(__file__).resolve().parents[2] / "reports"
 REPORTS_DIR.mkdir(exist_ok=True)
+
+
+def _safe_print(text: str) -> None:
+    """Print text to stdout, replacing any un-encodable characters to avoid
+    charmap errors on Windows (e.g. emoji like \U0001f50d returned by DuckDuckGo)."""
+    try:
+        print(text)
+    except UnicodeEncodeError:
+        safe = text.encode(sys.stdout.encoding or "utf-8", errors="replace").decode(
+            sys.stdout.encoding or "utf-8", errors="replace"
+        )
+        print(safe)
 
 
 def _slugify(text: str) -> str:
@@ -53,11 +71,11 @@ def _persist_report(topic: str, report: str) -> Path:
     filename = f"{stamp}_{_slugify(topic)}.md"
     path     = REPORTS_DIR / filename
     path.write_text(report, encoding="utf-8")
-    print(f"\nReport saved: {path}\n")
+    _safe_print(f"\nReport saved: {path}\n")
     return path
 
 
-def _build_llm() -> ChatGroq:
+def _build_llm(temperature: float = 0.2) -> ChatGroq:
     api_key = os.getenv("GROQ_API_KEY")
     if not api_key:
         raise EnvironmentError(
@@ -65,12 +83,12 @@ def _build_llm() -> ChatGroq:
         )
     return ChatGroq(
         model_name=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
-        temperature=0.2,
+        temperature=temperature,
         groq_api_key=api_key,
     )
 
 
-# ── Agent 1: Lead Researcher ──────────────────────────────────────────────────
+# ?? Agent 1: Lead Researcher ??????????????????????????????????????????????????
 
 def _run_researcher(topic: str, llm: ChatGroq) -> str:
     """
@@ -80,7 +98,7 @@ def _run_researcher(topic: str, llm: ChatGroq) -> str:
     system_prompt = (
         "You are a Senior Market Research Specialist with 15 years of experience "
         "across technology, finance, healthcare, and energy sectors. "
-        "You have a PhD in Applied Economics. You are ruthlessly fact-focused — "
+        "You have a PhD in Applied Economics. You are ruthlessly fact-focused - "
         "you never speculate without data, and you always cite source URLs. "
         "\n\nYour task: Research the given market topic thoroughly by:\n"
         "1. Running multiple focused web searches with varied queries "
@@ -105,22 +123,22 @@ def _run_researcher(topic: str, llm: ChatGroq) -> str:
     executor = AgentExecutor(
         agent=agent,
         tools=[web_search, web_scraper],
-        verbose=True,
+        verbose=False,
+        callbacks=[],        # suppress LangChain stdout callbacks (charmap-safe)
         max_iterations=8,
         handle_parsing_errors=True,
     )
 
-    print("\n🔍 Agent 1 — Lead Researcher is working...\n")
     result = executor.invoke({"input": topic})
     return result.get("output", "")
 
 
-# ── Agent 2: Executive Writer ─────────────────────────────────────────────────
+# ?? Agent 2: Executive Writer ?????????????????????????????????????????????????
 
 def _run_writer(topic: str, research_notes: str, llm: ChatGroq) -> str:
     """
     Expert Business Intelligence Writer.
-    No web tools — works purely from the researcher's notes.
+    No web tools - works purely from the researcher's notes.
     """
     today = datetime.now().strftime("%B %d, %Y")
 
@@ -133,7 +151,7 @@ def _run_writer(topic: str, research_notes: str, llm: ChatGroq) -> str:
         "Using ONLY the research notes provided, write a complete executive market "
         "intelligence report in this exact markdown structure:\n\n"
         f"# Executive Market Intelligence Report: {topic}\n"
-        f"> *Prepared by Market Intelligence Agent · {today}*\n\n"
+        f"> *Prepared by Market Intelligence Agent | {today}*\n\n"
         "---\n\n"
         "## Executive Summary\n"
         "[3-4 paragraphs. Lead with the single most important insight. Cover overall "
@@ -162,7 +180,7 @@ def _run_writer(topic: str, research_notes: str, llm: ChatGroq) -> str:
         "Minimum 900 words. Do NOT invent facts not in the research notes."
     )
 
-    # Writer uses a direct LLM chain — no tools needed, AgentExecutor with
+    # Writer uses a direct LLM chain - no tools needed, AgentExecutor with
     # zero tools calls llm.bind_tools([]) which is undefined behaviour.
     prompt = ChatPromptTemplate.from_messages([
         ("system", system_prompt),
@@ -175,7 +193,7 @@ def _run_writer(topic: str, research_notes: str, llm: ChatGroq) -> str:
     return chain.invoke({"input": research_notes})
 
 
-# ── Public entry point ────────────────────────────────────────────────────────
+# ?? Public entry point ????????????????????????????????????????????????????????
 
 def run_market_research(topic: str) -> tuple[str, Path]:
     """
@@ -196,7 +214,7 @@ def run_market_research(topic: str) -> tuple[str, Path]:
         RuntimeError: If the researcher returns empty notes.
         ValueError: If the writer returns an empty report.
     """
-    print(f"\nLaunching research crew for: '{topic}'\n")
+    _safe_print(f"\nLaunching research crew for: '{topic}'\n")
     llm = _build_llm()
 
     # Step 1: Researcher harvests raw intelligence
@@ -205,7 +223,7 @@ def run_market_research(topic: str) -> tuple[str, Path]:
     if not research_notes or not research_notes.strip():
         raise RuntimeError(
             "Lead Researcher agent returned empty output. "
-            "DuckDuckGo may be rate-limiting requests — wait 60 seconds and retry, "
+            "DuckDuckGo may be rate-limiting requests - wait 60 seconds and retry, "
             "or try a more specific topic."
         )
 

@@ -1,0 +1,280 @@
+d:/market_intelligence_agent/backend/app\main.py:3:FastAPI application layer — exposes the multi-agent research engine via HTTP.
+d:/market_intelligence_agent/backend/app\main.py:10:GET  /api/health                        → liveness probe
+d:/market_intelligence_agent/backend/app\main.py:11:POST /api/research                      → run the agent graph, return the markdown report
+d:/market_intelligence_agent/backend/app\main.py:12:GET  /api/reports                       → list all reports saved to disk
+d:/market_intelligence_agent/backend/app\main.py:13:GET  /api/reports/{filename}            → fetch a specific saved report
+d:/market_intelligence_agent/backend/app\main.py:15:Endpoints (new — workflow observability):
+d:/market_intelligence_agent/backend/app\main.py:16:GET  /api/workflow/{workflow_id}                 → WorkflowSummary
+d:/market_intelligence_agent/backend/app\main.py:17:GET  /api/workflow/{workflow_id}/tasks           → list of TaskResponse
+d:/market_intelligence_agent/backend/app\main.py:18:GET  /api/workflow/{workflow_id}/tasks/{task_id} → single TaskResponse
+d:/market_intelligence_agent/backend/app\main.py:19:GET  /api/workflow/{workflow_id}/stats           → ExecutionStats
+d:/market_intelligence_agent/backend/app\main.py:20:GET  /api/workflow/{workflow_id}/logs            → execution log lines
+d:/market_intelligence_agent/backend/app\main.py:32:# ── Windows UTF-8 fix ─────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\main.py:38:# reconfigure() (Python 3.7+) is the official way — it updates the existing
+d:/market_intelligence_agent/backend/app\main.py:65:# ── Thread pool for running blocking crew work off the async event loop ────────
+d:/market_intelligence_agent/backend/app\main.py:70:# ── App setup ─────────────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\main.py:92:# Placeholder value written by the template — treat as unconfigured
+d:/market_intelligence_agent/backend/app\main.py:101:# ── Pydantic schemas ──────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\main.py:123:# ── Endpoints ─────────────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\main.py:127:"""Liveness probe — confirms the backend is up and API key is configured."""
+d:/market_intelligence_agent/backend/app\main.py:226:# ── Workflow observability endpoints ──────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\agents\analyst.py:3:Quantitative Analyst adapter — thin wrapper around _run_chart_generator().
+d:/market_intelligence_agent/backend/app\agents\analyst.py:32:"""Stub: chart generation not implemented — non-fatal, pipeline continues."""
+d:/market_intelligence_agent/backend/app\agents\analyst.py:65:f"Chart saved successfully — {chart_status[:100]}"
+d:/market_intelligence_agent/backend/app\agents\analyst.py:67:else f"Chart skipped (non-fatal) — {chart_status[:100]}"
+d:/market_intelligence_agent/backend/app\agents\analyst.py:90:# Double safety net — _run_chart_generator should never raise, but
+d:/market_intelligence_agent/backend/app\agents\editor.py:3:Senior Editor adapter — wraps _run_editor(), _run_final_revision(), _persist_report().
+d:/market_intelligence_agent/backend/app\agents\editor.py:7:1. Critique    (_run_editor)          — review the first draft
+d:/market_intelligence_agent/backend/app\agents\editor.py:8:2. Revision    (_run_final_revision)  — rewrite flagged sections if needed
+d:/market_intelligence_agent/backend/app\agents\editor.py:9:3. Persistence (_persist_report)      — write the .md file to disk
+d:/market_intelligence_agent/backend/app\agents\editor.py:17:fast-path that returns the draft unchanged — no extra LLM call needed,
+d:/market_intelligence_agent/backend/app\agents\editor.py:60:Execute the Senior Editor: critique → optional revision → persist to disk.
+d:/market_intelligence_agent/backend/app\agents\editor.py:81:# ── Step 1: Critique ───────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\agents\editor.py:90:# ── Step 2: Conditional revision cooldown ──────────────────────────────
+d:/market_intelligence_agent/backend/app\agents\editor.py:97:# ── Step 3: Final revision (or fast-path approval) ─────────────────────
+d:/market_intelligence_agent/backend/app\agents\editor.py:105:# ── Step 4: Persist to disk ────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\agents\editor.py:130:f"Verdict: {'APPROVED' if approved else 'REVISED'} — "
+d:/market_intelligence_agent/backend/app\agents\editor.py:131:f"{word_count} words — saved: {saved_path.name}"
+d:/market_intelligence_agent/backend/app\agents\planner.py:27:# ── Schemas ───────────────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\agents\planner.py:52:# ── System Prompts ────────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\agents\planner.py:107:# ── Execution with retries ──
+d:/market_intelligence_agent/backend/app\agents\planner.py:124:# ── Handle Failure ──
+d:/market_intelligence_agent/backend/app\agents\planner.py:134:# ── Observability metrics ──
+d:/market_intelligence_agent/backend/app\agents\researcher.py:3:Researcher agent adapter — thin wrapper around _run_researcher() from research_crew.py.
+d:/market_intelligence_agent/backend/app\agents\researcher.py:8:research_crew.py — it is not duplicated here.
+d:/market_intelligence_agent/backend/app\agents\researcher.py:36:# Inter-stage cooldown (seconds) — Groq TPM rate-limit protection.
+d:/market_intelligence_agent/backend/app\agents\researcher.py:52:execution_logs. On failure: sets failed_node, appends to errors —
+d:/market_intelligence_agent/backend/app\agents\researcher.py:65:"DuckDuckGo may be rate-limiting — wait 60s and retry, "
+d:/market_intelligence_agent/backend/app\agents\researcher.py:84:f"Completed in {elapsed}s — {word_count} words collected"
+d:/market_intelligence_agent/backend/app\agents\research_crew.py:7:functionality using langchain AgentExecutor — same @tool decorator, same ChatGroq
+d:/market_intelligence_agent/backend/app\agents\research_crew.py:8:LLM, same sequential Researcher → Writer flow, zero dependency bloat.
+d:/market_intelligence_agent/backend/app\agents\research_crew.py:39:# ── Report persistence directory ──────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\agents\research_crew.py:91:# ── Agent 1: Lead Researcher ──────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\agents\research_crew.py:101:"You have a PhD in Applied Economics. You are ruthlessly fact-focused — "
+d:/market_intelligence_agent/backend/app\agents\research_crew.py:136:# ── Agent 2: Executive Writer ─────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\agents\research_crew.py:141:No web tools — works purely from the researcher's notes.
+d:/market_intelligence_agent/backend/app\agents\research_crew.py:154:f"> *Prepared by Market Intelligence Agent · {today}*\n\n"
+d:/market_intelligence_agent/backend/app\agents\research_crew.py:183:# Writer uses a direct LLM chain — no tools needed, AgentExecutor with
+d:/market_intelligence_agent/backend/app\agents\research_crew.py:196:# ── Public entry point ────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\agents\research_crew.py:226:"DuckDuckGo may be rate-limiting requests — wait 60 seconds and retry, "
+d:/market_intelligence_agent/backend/app\agents\writer.py:3:Executive Writer adapter — thin wrapper around _run_writer() from research_crew.py.
+d:/market_intelligence_agent/backend/app\agents\writer.py:79:f"First draft complete in {elapsed}s — {word_count} words"
+d:/market_intelligence_agent/backend/app\execution\agent_registry.py:3:Dynamic Agent Registry — eliminates all hardcoded if/else agent dispatch.
+d:/market_intelligence_agent/backend/app\execution\agent_registry.py:13:Dispatch is a plain dict lookup — O(1), branch-free. Adding new agents
+d:/market_intelligence_agent/backend/app\execution\agent_registry.py:28:Unregistered agents are programmer errors — they should fail at startup,
+d:/market_intelligence_agent/backend/app\execution\agent_registry.py:47:# ── Custom exceptions ─────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\agent_registry.py:53:This is always a programmer error — if a task's AgentType has no adapter,
+d:/market_intelligence_agent/backend/app\execution\agent_registry.py:81:# ── Agent Adapter ─────────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\agent_registry.py:94:Adding a new agent requires only a new AgentAdapter — nothing else changes.
+d:/market_intelligence_agent/backend/app\execution\agent_registry.py:103:promoted — other agent output fields are silently ignored.
+d:/market_intelligence_agent/backend/app\execution\agent_registry.py:165:# ── Agent Registry ────────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\agent_registry.py:169:Dynamic registry mapping AgentType → AgentAdapter.
+d:/market_intelligence_agent/backend/app\execution\agent_registry.py:266:# ── Module-level singleton ────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:3:ExecutionEngine — the central orchestrator of the Dynamic Execution Engine.
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:19:run_next_task(state) → dict is the ONLY method called by the LangGraph node.
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:21:is_complete(state) → bool is the ONLY method called by the router function.
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:41:The engine coordinates the MetricsCollector — starts a timer before
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:68:Coordinates: Scheduler → AgentRegistry → TaskExecutor → WorkflowService.
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:71:execute_task_node(state) → engine.run_next_task(state) → dict update
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:74:This means LangGraph checkpointing captures state after every task — enabling
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:115:1. Scheduler.get_next_ready_task(state) → next Task (or None)
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:116:2. AgentRegistry.resolve(task.agent)     → AgentAdapter
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:117:3. WorkflowService.start_task(...)       → start lifecycle update
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:118:4. TaskExecutor.execute(...)              → TaskExecutionResult
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:119:5. _build_state_update(result)           → complete partial dict
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:120:6. MetricsCollector.record(...)          → TaskMetrics (in metadata)
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:123:state: Current WorkflowState. Not modified — only read.
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:129:# ── 1. Find next ready task ────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:142:# ── 2. Resolve agent (fail-fast on unregistered agent) ────────────────
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:156:# ── 3. Start task lifecycle ────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:160:# ── 4. Execute via TaskExecutor ────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:163:# ── 5. Record metrics ──────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:171:# ── 6. Build complete state update ────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:185:If True → router sends to END. If False → router loops back.
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:233:# ── Private helpers ───────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:294:"[engine] FATAL failure task=%s workflow=%s — aborting",
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:312:"[engine] Non-fatal failure task=%s — pipeline continues",
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:334:"[engine] Workflow %s — workflow_id=%s",
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:345:# Stuck — dependency deadlock
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:380:# ── Module-level singleton ────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\execution_engine.py:412:Not part of the public API — use get_engine() for access.
+d:/market_intelligence_agent/backend/app\execution\execution_metrics.py:9:This module handles ENGINE-INTERNAL timing via TaskTimer — a lightweight
+d:/market_intelligence_agent/backend/app\execution\execution_metrics.py:15:the right tool — zero overhead, no Pydantic cost at creation time.
+d:/market_intelligence_agent/backend/app\execution\execution_metrics.py:18:These ARE serialised — stored inside WorkflowState.metadata, returned by
+d:/market_intelligence_agent/backend/app\execution\execution_metrics.py:23:No instance state — all methods are static. This means the collector can
+d:/market_intelligence_agent/backend/app\execution\execution_metrics.py:39:# ── Runtime timer ─────────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\execution_metrics.py:63:# ── Per-task metrics record ───────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\execution_metrics.py:94:# ── Workflow-level aggregate ──────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\execution_metrics.py:107:total_duration_s:  Sum of all task durations (sequential pipeline ≈ wall time).
+d:/market_intelligence_agent/backend/app\execution\execution_metrics.py:170:# ── Stateless metrics collector ───────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\execution_metrics.py:176:All methods are static — no instance state. Inject this class (or a mock)
+d:/market_intelligence_agent/backend/app\execution\executor.py:3:TaskExecutor — executes one task, handles all errors, returns structured output.
+d:/market_intelligence_agent/backend/app\execution\executor.py:19:True unrecoverable error — logged with full traceback.
+d:/market_intelligence_agent/backend/app\execution\executor.py:60:# ── Structured error model ────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\executor.py:75:error_type: Category — 'agent_error' | 'validation_error' | 'unexpected'.
+d:/market_intelligence_agent/backend/app\execution\executor.py:101:# ── Task execution result ─────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\executor.py:124:is_fatal_failure: True → engine sets failed_node and aborts workflow.
+d:/market_intelligence_agent/backend/app\execution\executor.py:140:# ── Task Executor ─────────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\executor.py:150:- Catch and convert ALL exceptions — never propagate to ExecutionEngine.
+d:/market_intelligence_agent/backend/app\execution\executor.py:202:# ── Build agent context ────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\executor.py:205:# ── Execute agent ──────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\executor.py:208:# ── Parse output ───────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\executor.py:226:# ── Private parsing ───────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\executor.py:239:This is the existing contract used throughout the codebase — preserved here.
+d:/market_intelligence_agent/backend/app\execution\executor.py:258:# ── Success path ───────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\executor.py:328:# ── Module-level singleton ────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\executor.py:338:# ── Private utility ───────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\scheduler.py:11:defined in each Task.depends_on field — set by the Planner.
+d:/market_intelligence_agent/backend/app\execution\scheduler.py:23:concurrently — no scheduler changes required.
+d:/market_intelligence_agent/backend/app\execution\scheduler.py:32:FAILED/CANCELLED dependency — they will never become ready.
+d:/market_intelligence_agent/backend/app\execution\scheduler.py:81:ready to execute — those in PLANNED/READY status with all dependencies
+d:/market_intelligence_agent/backend/app\execution\scheduler.py:102:1. status ∈ {PLANNED, READY}
+d:/market_intelligence_agent/backend/app\execution\scheduler.py:137:List of ready Tasks (may be empty). Not sorted — caller sorts.
+d:/market_intelligence_agent/backend/app\execution\scheduler.py:152:does NOT mean "successful" — it means "nothing more can run."
+d:/market_intelligence_agent/backend/app\execution\scheduler.py:242:# ── Private helpers ───────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\scheduler.py:249:1. Task status ∈ {PLANNED, READY}.
+d:/market_intelligence_agent/backend/app\execution\scheduler.py:255:(it is blocked — get_blocked_tasks() will identify it).
+d:/market_intelligence_agent/backend/app\execution\scheduler.py:276:A task with a failed dependency can never become ready — it is blocked.
+d:/market_intelligence_agent/backend/app\execution\scheduler.py:293:# ── Module-level singleton ────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\scheduler.py:303:# ── Private utility ───────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:10:modules — all other execution/ files are agent-agnostic.
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:19:START → planner_node → execute_task_node ↺ route_after_execution → END
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:32:context_builder:  WorkflowState → dict (what the agent reads)
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:61:from app.graph.nodes import planner_node          # existing planner — not modified
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:68:# ── Execution layer imports ───────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:75:# ── Agent module imports (only here — all other execution/ files are agent-agnostic) ──
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:84:# ══════════════════════════════════════════════════════════════════════════════
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:85:# SECTION 1 — Agent Adapters
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:90:# ══════════════════════════════════════════════════════════════════════════════
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:97:and BeautifulSoup scraping — no prior agent output required.
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:151:# ── Adapter definitions ───────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:205:# ══════════════════════════════════════════════════════════════════════════════
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:206:# SECTION 2 — Registry Population
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:207:# ══════════════════════════════════════════════════════════════════════════════
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:236:# ══════════════════════════════════════════════════════════════════════════════
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:237:# SECTION 3 — Engine Construction (Dependency Injection)
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:238:# ══════════════════════════════════════════════════════════════════════════════
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:245:Scheduler()       ← pure, no deps
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:246:registry          ← passed in or uses default singleton
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:247:MetricsCollector  ← stateless, no deps
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:248:TaskExecutor      ← receives MetricsCollector
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:249:ExecutionEngine   ← receives all above
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:272:# ══════════════════════════════════════════════════════════════════════════════
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:273:# SECTION 4 — LangGraph Node and Router
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:274:# ══════════════════════════════════════════════════════════════════════════════
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:278:LangGraph node function — executes ONE task per graph step.
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:305:- "end"      → WorkflowState.failed_node is set (fatal failure)
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:306:- "end"      → ExecutionEngine.is_complete() returns True (all tasks done)
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:307:- "continue" → More tasks remain → loop back to execute_task_node
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:318:"[router] Fatal failure at node=%s → routing to END", state.failed_node
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:325:logger.info("[router] All tasks complete → routing to END")
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:328:logger.debug("[router] Tasks remaining → looping back to execute_task_node")
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:332:# ══════════════════════════════════════════════════════════════════════════════
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:333:# SECTION 5 — Dynamic LangGraph Graph Construction
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:334:# ══════════════════════════════════════════════════════════════════════════════
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:342:↓
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:343:planner_node          (existing node from graph/nodes.py — unchanged)
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:344:↓ (route_after_node: checks failed_node from planner)
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:346:↓ ↑ (route_after_execution: loops until complete or failed)
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:350:- Static:  5 hardcoded nodes (research → analysis → writer → editor)
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:354:The Planner node is SHARED between both graphs — same function,
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:362:# ── Nodes ─────────────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:366:# ── Entry point ────────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:369:# ── Planner → execute_task (with fatal failure short-circuit) ─────────────
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:376:# ── Execution loop: execute_task → route → execute_task (or END) ──────────
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:388:# ══════════════════════════════════════════════════════════════════════════════
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:389:# SECTION 6 — Module Initialisation (runs at import time)
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:390:# ══════════════════════════════════════════════════════════════════════════════
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:402:# ══════════════════════════════════════════════════════════════════════════════
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:403:# SECTION 7 — Workflow Registry (in-memory storage for completed workflows)
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:404:# ══════════════════════════════════════════════════════════════════════════════
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:432:# ══════════════════════════════════════════════════════════════════════════════
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:433:# SECTION 8 — Public Entry Point
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:434:# ══════════════════════════════════════════════════════════════════════════════
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:445:2. Invoke dynamic_research_graph (planner → execute_task loop).
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:468:"[dynamic_runner] Starting pipeline — workflow_id=%s topic=%r engine=dynamic",
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:472:# ── Invoke the compiled dynamic graph ──────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:476:# ── Emit structured logs ───────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:484:# ── Register in registry for API access ────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:487:# ── Handle fatal failures ──────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\execution\workflow_runner.py:495:"[dynamic_runner] Pipeline complete — workflow_id=%s words=%s engine=dynamic",
+d:/market_intelligence_agent/backend/app\execution\__init__.py:10:when needed — this __init__ just exposes the most commonly used symbols.
+d:/market_intelligence_agent/backend/app\graph\nodes.py:3:LangGraph node functions — the 5 nodes of the research pipeline StateGraph.
+d:/market_intelligence_agent/backend/app\graph\nodes.py:15:(start → complete/fail) and return a merged state update dict.
+d:/market_intelligence_agent/backend/app\graph\nodes.py:18:- Agent files (agents/*.py) are NOT modified — they receive adapter dicts.
+d:/market_intelligence_agent/backend/app\graph\nodes.py:19:- WorkflowService functions return partial dicts — nodes spread them into
+d:/market_intelligence_agent/backend/app\graph\nodes.py:40:# ── Node functions ────────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\graph\nodes.py:44:Planner node — initialise pipeline metadata and create all Task objects.
+d:/market_intelligence_agent/backend/app\graph\nodes.py:50:2. Call planner_agent.run() → gets metadata, logs.
+d:/market_intelligence_agent/backend/app\graph\nodes.py:62:# 1. Adapter dict — planner_agent uses dict access
+d:/market_intelligence_agent/backend/app\graph\router.py:13:Migration note (TypedDict → Pydantic):
+d:/market_intelligence_agent/backend/app\graph\router.py:15:dict method. WorkflowState is a Pydantic BaseModel — attribute access
+d:/market_intelligence_agent/backend/app\graph\router.py:34:do NOT set failed_node — they are captured in the errors list and the
+d:/market_intelligence_agent/backend/app\graph\router.py:41:'continue' → advance to the next pipeline node
+d:/market_intelligence_agent/backend/app\graph\router.py:42:'end'      → route to END (abort pipeline, surface error to FastAPI)
+d:/market_intelligence_agent/backend/app\graph\state.py:21:# Backward-compatible alias — prefer WorkflowState in new code.
+d:/market_intelligence_agent/backend/app\models\enums.py:14:enum without changing any existing code — just add the new member.
+d:/market_intelligence_agent/backend/app\models\enums.py:22:# ── Task lifecycle ────────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\models\enums.py:29:PLANNED → READY → RUNNING → COMPLETED
+d:/market_intelligence_agent/backend/app\models\enums.py:30:→ FAILED → RETRYING → RUNNING (loop)
+d:/market_intelligence_agent/backend/app\models\enums.py:31:PLANNED → SKIPPED
+d:/market_intelligence_agent/backend/app\models\enums.py:32:PLANNED/READY/RUNNING → CANCELLED
+d:/market_intelligence_agent/backend/app\models\enums.py:33:RUNNING → WAITING_APPROVAL (future: human-in-the-loop)
+d:/market_intelligence_agent/backend/app\models\enums.py:46:# ── Execution priority ────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\models\enums.py:64:# ── Workflow lifecycle ────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\models\enums.py:71:CREATED → PLANNING → EXECUTING → COMPLETED
+d:/market_intelligence_agent/backend/app\models\enums.py:72:→ FAILED
+d:/market_intelligence_agent/backend/app\models\enums.py:73:Any state → CANCELLED (external termination)
+d:/market_intelligence_agent/backend/app\models\enums.py:83:# ── Agent identity ────────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\models\task.py:3:Task model — the atomic unit of work in the workflow orchestration system.
+d:/market_intelligence_agent/backend/app\models\task.py:26:Callers don't need to know internal field names — they just call the method.
+d:/market_intelligence_agent/backend/app\models\task.py:46:# ── Sub-models ────────────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\models\task.py:115:# ── Core Task model ───────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\models\task.py:152:# ── Identity (immutable) ──────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\models\task.py:164:# ── Classification ────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\models\task.py:177:# ── Dependencies ──────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\models\task.py:186:# ── Data ──────────────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\models\task.py:196:# ── Performance ───────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\models\task.py:202:# ── Error info ────────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\models\task.py:208:# ── Audit trail ───────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\models\task.py:214:# ── Labels & extensions ───────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\models\task.py:223:"rag_index_id, approval_required. Never hardcoded — use metadata."
+d:/market_intelligence_agent/backend/app\models\task.py:227:# ── Timestamps ────────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\models\task.py:234:description="Wall-clock time when execution began (status → RUNNING).",
+d:/market_intelligence_agent/backend/app\models\task.py:241:# ── Lifecycle methods (immutable update pattern) ──────────────────────────
+d:/market_intelligence_agent/backend/app\models\workflow.py:3:WorkflowState — the single source of truth for the entire pipeline execution.
+d:/market_intelligence_agent/backend/app\models\workflow.py:17:Annotated[list[str], operator.add] — LangGraph appends rather than replaces.
+d:/market_intelligence_agent/backend/app\models\workflow.py:29:functions handle deserialisation (dict → Task) where needed.
+d:/market_intelligence_agent/backend/app\models\workflow.py:49:# ── Reducer helpers (used as LangGraph annotation metadata) ──────────────────
+d:/market_intelligence_agent/backend/app\models\workflow.py:66:# ── WorkflowState ─────────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\models\workflow.py:94:# ── Identity ──────────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\models\workflow.py:113:# ── Planner output ────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\models\workflow.py:122:# ── Task collection ───────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\models\workflow.py:126:"Maps task_id → serialised Task dict. "
+d:/market_intelligence_agent/backend/app\models\workflow.py:149:# ── Pipeline data (backward-compatible with previous GraphState names) ────
+d:/market_intelligence_agent/backend/app\models\workflow.py:183:# ── Append-only execution tracking ────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\models\workflow.py:189:"Uses operator.add reducer — never replaced, only extended."
+d:/market_intelligence_agent/backend/app\models\workflow.py:197:"Uses operator.add reducer — accumulates across all nodes."
+d:/market_intelligence_agent/backend/app\models\workflow.py:206:"Uses operator.add reducer — never replaced, only extended."
+d:/market_intelligence_agent/backend/app\models\workflow.py:210:# ── Status ────────────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\models\workflow.py:224:# ── Metadata (merge-only dict) ────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\models\workflow.py:231:"Uses _merge_dicts reducer — nodes add keys, never erase others."
+d:/market_intelligence_agent/backend/app\models\workflow.py:235:# ── Timestamps ────────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\schemas\task_schema.py:13:Conversion from Task → TaskResponse is done in the endpoint handler,
+d:/market_intelligence_agent/backend/app\schemas\task_schema.py:51:Full task detail response — used by GET /api/workflow/{id}/tasks/{task_id}.
+d:/market_intelligence_agent/backend/app\schemas\task_schema.py:122:Lightweight task summary — used in workflow list views and dashboard cards.
+d:/market_intelligence_agent/backend/app\schemas\workflow_schema.py:22:Lightweight workflow overview — used by GET /api/workflow/{workflow_id}.
+d:/market_intelligence_agent/backend/app\schemas\workflow_schema.py:48:Detailed execution statistics — used by GET /api/workflow/{workflow_id}/metrics.
+d:/market_intelligence_agent/backend/app\services\workflow_service.py:47:# ── Private helpers ───────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\services\workflow_service.py:68:# ── Factory functions ─────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\services\workflow_service.py:79:and workflow_status=CREATED. No tasks are created yet — call
+d:/market_intelligence_agent/backend/app\services\workflow_service.py:156:dict[task_id, Task.model_dump()] — serialised task objects.
+d:/market_intelligence_agent/backend/app\services\workflow_service.py:217:planner_task → research_task → analysis_task → writer_task → editor_task
+d:/market_intelligence_agent/backend/app\services\workflow_service.py:223:dict[task_id, Task.model_dump()] — serialised task objects.
+d:/market_intelligence_agent/backend/app\services\workflow_service.py:320:# ── Task lifecycle management (return partial state update dicts) ─────────────
+d:/market_intelligence_agent/backend/app\services\workflow_service.py:461:# ── Query functions ───────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\services\workflow_service.py:504:# ── Reporting ─────────────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\tools\search_tools.py:15:# ── Shared DuckDuckGo search runner (instantiated once) ──────────────────────
+d:/market_intelligence_agent/backend/app\tools\search_tools.py:18:# ── Constants ─────────────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\tools\search_tools.py:30:# ── Tool 1: Web Search ────────────────────────────────────────────────────────
+d:/market_intelligence_agent/backend/app\tools\search_tools.py:55:# ── Tool 2: Web Scraper ───────────────────────────────────────────────────────

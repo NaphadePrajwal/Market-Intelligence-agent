@@ -1,26 +1,17 @@
 import React, { useState } from 'react'
-import axios from 'axios'
+import { launchResearch } from './services/api'
+import { useLocalStorage } from './hooks/useLocalStorage'
 import Dashboard from './components/Dashboard'
 
-/**
- * App.jsx — root application state and API orchestration.
- *
- * State:
- *   topic   — current input string
- *   report  — enriched response object { report, topic, generated_at, saved_path }
- *   loading — true while the agent crew is running
- *   error   — string message when the request fails
- *
- * API:
- *   POST http://localhost:8000/api/research  { topic }
- *   Proxied via Vite dev-server (vite.config.js) so no CORS issues in dev.
- */
-
 export default function App() {
-  const [topic,   setTopic]   = useState('')
-  const [report,  setReport]  = useState(null)
+  const [topic, setTopic] = useState('')
   const [loading, setLoading] = useState(false)
-  const [error,   setError]   = useState(null)
+  const [error, setError] = useState(null)
+  const [report, setReport] = useState(null) // Keep for backward compatibility or direct final report rendering
+
+  // Manage workflow history
+  const [history, setHistory] = useLocalStorage('workflow_history', [])
+  const [currentWorkflowId, setCurrentWorkflowId] = useState(null)
 
   // ── Main research handler ─────────────────────────────────────────────────
   const handleResearch = async (submittedTopic) => {
@@ -28,35 +19,30 @@ export default function App() {
     if (!trimmed) return
 
     setLoading(true)
-    setReport(null)
     setError(null)
+    setReport(null)
 
     try {
-      const res = await axios.post(
-        'http://localhost:8000/api/research',
-        { topic: trimmed },
-        {
-          headers: { 'Content-Type': 'application/json' },
-          timeout: 300_000, // 5 min — agent crew can take up to 3 min
-        }
-      )
+      // Launch research. Backend returns ResearchResponse
+      const res = await launchResearch(trimmed)
+      
+      const newWf = {
+        id: res.workflow_id,
+        topic: trimmed,
+        status: res.workflow_status,
+        timestamp: Date.now()
+      }
 
-      // Backend returns { report, topic, generated_at, saved_path }
-      setReport(res.data)
+      setHistory(prev => [newWf, ...prev])
+      setCurrentWorkflowId(res.workflow_id)
 
     } catch (err) {
-      if (axios.isCancel(err)) return
-
       if (err.code === 'ECONNABORTED' || err.code === 'ERR_NETWORK') {
         setError(
-          'Cannot connect to the backend. ' +
-          'Make sure the FastAPI server is running: ' +
-          'cd backend && uvicorn app.main:app --reload --port 8000'
+          'Cannot connect to the backend. Make sure the FastAPI server is running.'
         )
       } else if (err.response) {
-        // Server responded with a non-2xx status
-        const detail = err.response.data?.detail || `Server error ${err.response.status}`
-        setError(detail)
+        setError(err.response.data?.detail || `Server error ${err.response.status}`)
       } else {
         setError(err.message || 'An unexpected error occurred.')
       }
@@ -67,21 +53,31 @@ export default function App() {
 
   // ── Reset to initial state ────────────────────────────────────────────────
   const handleReset = () => {
+    setCurrentWorkflowId(null)
     setReport(null)
     setError(null)
     setTopic('')
   }
 
-  // ── Render ────────────────────────────────────────────────────────────────
+  // ── Handle selecting past workflow ────────────────────────────────────────
+  const handleSelectWorkflow = (id) => {
+    setCurrentWorkflowId(id)
+    setReport(null) // We can rely on dashboard fetching the summary instead
+    setTopic('')
+  }
+
   return (
     <Dashboard
       topic={topic}
       setTopic={setTopic}
       loading={loading}
-      report={report}
       error={error}
       onResearch={handleResearch}
       onReset={handleReset}
+      
+      history={history}
+      currentWorkflowId={currentWorkflowId}
+      onSelectWorkflow={handleSelectWorkflow}
     />
   )
 }
