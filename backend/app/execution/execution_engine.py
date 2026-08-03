@@ -45,7 +45,9 @@ Design rationale:
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import os
 from datetime import datetime
 from typing import Any, Optional
 
@@ -103,79 +105,106 @@ class ExecutionEngine:
         self.executor  = executor
         self.metrics   = metrics_collector or MetricsCollector()
 
-    def run_next_task(self, state: WorkflowState) -> dict[str, Any]:
+    async def run_ready_tasks(self, state: WorkflowState) -> dict[str, Any]:
         """
-        Execute the next available task and return a partial WorkflowState update.
+        Execute ALL ready tasks concurrently and return a merged partial WorkflowState update.
 
         This is the primary entry point, called once per LangGraph graph step.
-        LangGraph merges the returned dict into the existing WorkflowState
-        using the reducer annotations on each field.
-
-        Flow:
-            1. Scheduler.get_next_ready_task(state) -> next Task (or None)
-            2. AgentRegistry.resolve(task.agent)     -> AgentAdapter
-            3. WorkflowService.start_task(...)       -> start lifecycle update
-            4. TaskExecutor.execute(...)              -> TaskExecutionResult
-            5. _build_state_update(result)           -> complete partial dict
-            6. MetricsCollector.record(...)          -> TaskMetrics (in metadata)
-
-        Args:
-            state: Current WorkflowState. Not modified - only read.
-
-        Returns:
-            Partial dict ready for LangGraph state merge. Always returns
-            a dict (never None, never raises).
+        LangGraph merges the returned dict into the existing WorkflowState.
         """
-        # ?? 1. Find next ready task ????????????????????????????????????????????
-        next_task: Optional[Task] = self.scheduler.get_next_ready_task(state)
+        tasks_to_run = self.scheduler.get_all_ready_tasks(state)
 
-        if next_task is None:
+        if not tasks_to_run:
             return self._handle_no_ready_task(state)
 
-        task_id = next_task.id
         logger.info(
-            "[engine] Dispatching task=%s agent=%s priority=%s workflow=%s",
-            task_id, next_task.agent.value,
-            next_task.priority.value, state.workflow_id,
+            "[engine] Dispatching parallel batch of %d tasks for workflow=%s",
+            len(tasks_to_run), state.workflow_id
         )
 
-        # ?? 2. Resolve agent (fail-fast on unregistered agent) ????????????????
-        try:
-            adapter = self.registry.resolve(next_task.agent)
-        except AgentNotFoundError as exc:
-            error_msg = str(exc)
-            logger.error("[engine] %s", error_msg)
-            fail_update = workflow_service.fail_task(state, task_id, error_msg)
-            return {
-                **fail_update,
-                "failed_node":     task_id,
-                "workflow_status": WorkflowStatus.FAILED,
-                "errors":          [error_msg],
-            }
+        max_concurrency = int(os.getenv("MAX_PARALLEL_TASKS", "5"))
+        sem = asyncio.Semaphore(max_concurrency)
 
-        # ?? 3. Start task lifecycle ????????????????????????????????????????????
-        timer = self.metrics.start_timer(task_id, next_task.agent)
-        start_update = workflow_service.start_task(state, task_id)
+        async def _run_one(task: Task):
+            task_id = task.id
+            logger.info(
+                "[engine] Dispatching task=%s agent=%s priority=%s",
+                task_id, task.agent.value, task.priority.value
+            )
 
-        # ?? 4. Execute via TaskExecutor ????????????????????????????????????????
-        result: TaskExecutionResult = self.executor.execute(next_task, adapter, state)
+            try:
+                adapter = self.registry.resolve(task.agent)
+            except AgentNotFoundError as exc:
+                error_msg = str(exc)
+                logger.error("[engine] %s", error_msg)
+                fail_update = workflow_service.fail_task(state, task_id, error_msg)
+                return {
+                    **fail_update,
+                    "failed_node": task_id,
+                    "workflow_status": WorkflowStatus.FAILED,
+                    "errors": [error_msg],
+                }
 
-        # ?? 5. Record metrics ??????????????????????????????????????????????????
-        task_metrics = self.metrics.record(
-            timer=timer,
-            success=result.success,
-            token_usage=result.token_usage,
-            error=result.error.message if result.error else None,
-        )
+            timer = self.metrics.start_timer(task_id, task.agent)
+            start_update = workflow_service.start_task(state, task_id)
 
-        # ?? 6. Build complete state update ????????????????????????????????????
-        return self._build_state_update(
-            state=state,
-            task_id=task_id,
-            result=result,
-            task_metrics=task_metrics,
-            start_update=start_update,
-        )
+            async with sem:
+                result = await asyncio.to_thread(self.executor.execute, task, adapter, state)
+
+            task_metrics = self.metrics.record(
+                timer=timer,
+                success=result.success,
+                token_usage=result.token_usage,
+                error=result.error.message if result.error else None,
+            )
+
+            return self._build_state_update(
+                state=state,
+                task_id=task_id,
+                result=result,
+                task_metrics=task_metrics,
+                start_update=start_update,
+            )
+
+        coros = [_run_one(t) for t in tasks_to_run]
+        updates = await asyncio.gather(*coros)
+
+        mega_update = {}
+        fatal_failure = False
+        
+        for update in updates:
+            for k, v in update.items():
+                if isinstance(v, list):
+                    mega_update.setdefault(k, []).extend(v)
+                elif isinstance(v, dict):
+                    mega_update.setdefault(k, {}).update(v)
+                else:
+                    mega_update[k] = v
+            if update.get("failed_node"):
+                fatal_failure = True
+
+        mega_update.setdefault("metadata", {})
+        current_batch = state.metadata.get("parallel_batch_number", 0) + 1
+        mega_update["metadata"]["parallel_batch_number"] = current_batch
+        mega_update["metadata"]["max_parallel_tasks"] = max_concurrency
+        mega_update["metadata"]["concurrency_level"] = len(tasks_to_run)
+
+        # If any task had a fatal failure, we skip the blocked tasks
+        if fatal_failure and "failed_node" in mega_update:
+            failed_id = mega_update["failed_node"]
+            blocked_tasks = self._find_blocked_after_failure(state, failed_id, mega_update)
+            for blocked_task in blocked_tasks:
+                skip_upd = workflow_service.skip_task(
+                    state=state,
+                    task_id=blocked_task.id,
+                    reason=f"Dependency '{failed_id}' failed"
+                )
+                if "tasks" in skip_upd:
+                    mega_update.setdefault("tasks", {}).update(skip_upd["tasks"])
+                if "execution_logs" in skip_upd:
+                    mega_update.setdefault("execution_logs", []).extend(skip_upd.get("execution_logs", []))
+
+        return mega_update
 
     def is_complete(self, state: WorkflowState) -> bool:
         """
@@ -190,19 +219,13 @@ class ExecutionEngine:
         Returns:
             True when Scheduler.get_next_ready_task() returns None.
         """
-        return self.scheduler.get_next_ready_task(state) is None
+        return len(self.scheduler.get_all_ready_tasks(state)) == 0
 
     def get_progress(self, state: WorkflowState) -> dict[str, Any]:
         """
         Return a real-time progress snapshot of the workflow execution.
 
         Used by GET /api/execution/status/{workflow_id} to show live progress.
-
-        Args:
-            state: Current WorkflowState.
-
-        Returns:
-            Dict with progress percentage, task counts, and current task.
         """
         total       = len(state.tasks)
         completed   = len(state.completed_task_ids)
@@ -223,10 +246,12 @@ class ExecutionEngine:
             "completed_tasks":  completed,
             "failed_tasks":     failed,
             "running_tasks":    running,
-            "pending_tasks":    pending,
+            "waiting_tasks":    pending,
+            "blocked_count":    len(blocked),
+            "parallel_batch":   state.metadata.get("parallel_batch_number", 0),
             "ready_tasks":      [t.id for t in ready_tasks],
             "blocked_tasks":    [t.id for t in blocked],
-            "current_task_id":  state.current_task_id,
+            "current_task_ids": state.running_task_ids,
             "failed_node":      state.failed_node,
         }
 

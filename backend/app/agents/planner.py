@@ -80,6 +80,8 @@ Ensure your JSON output strictly adheres to the schema.
 """
 
 
+from app.llm.router import router
+
 def run(state: GraphState) -> dict[str, Any]:
     """
     Dynamically plan the research pipeline using an LLM.
@@ -92,14 +94,13 @@ def run(state: GraphState) -> dict[str, Any]:
     """
     topic = state["user_query"]
     now = datetime.now()
-    model = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
     
-    llm = ChatGroq(model=model, temperature=0.1, max_retries=3)
+    llm = router.get_model(agent_name="planner")
     structured_llm = llm.with_structured_output(WorkflowPlan)
     
     prompt = ChatPromptTemplate.from_messages([
         ("system", PLANNER_PROMPT),
-        ("human", "Generate a professional execution plan for the following request: '{topic}'")
+        ("human", "Generate a professional execution plan for the following request: '{topic}'\n\n{hybrid_context}")
     ])
     
     chain = prompt | structured_llm
@@ -112,7 +113,10 @@ def run(state: GraphState) -> dict[str, Any]:
     start_time = time.time()
     for attempt in range(max_attempts):
         try:
-            workflow_plan = chain.invoke({"topic": topic})
+            workflow_plan = chain.invoke({
+                "topic": topic,
+                "hybrid_context": state.get("hybrid_context", "")
+            })
             break
         except Exception as e:
             error_msg = str(e)
@@ -127,37 +131,21 @@ def run(state: GraphState) -> dict[str, Any]:
             "failed_node": "planner",
             "errors": [f"Planner failed to generate a valid plan after {max_attempts} attempts: {error_msg}"],
             "execution_logs": [
-                f"[{datetime.now().isoformat()}] [planner] FAILED: Planning aborted due to LLM errors."
-            ]
+                f"[{datetime.now().isoformat()}] [planner] FAILED: {error_msg}"
+            ],
+            "llm_routing_metadata": [router.get_active_config("planner")]
         }
 
-    # ?? Observability metrics ??
-    parallelizable_count = sum(1 for t in workflow_plan.tasks if not t.dependencies)
-    dependency_count = sum(len(t.dependencies) for t in workflow_plan.tasks)
-    
-    metadata: dict[str, Any] = {
-        "topic": topic,
-        "started_at": now.isoformat(),
-        "model": model,
-        "planning_duration_s": round(planning_duration, 2),
-        "planning_confidence": workflow_plan.planning_confidence,
-        "total_tasks_generated": len(workflow_plan.tasks),
-        "parallelizable_tasks": parallelizable_count,
-        "dependency_count": dependency_count,
-    }
-
-    planner_output: dict[str, Any] = {
-        "topic": topic,
-        "validated_at": now.isoformat(),
-        "model": model,
-        "plan": workflow_plan.model_dump(),
-    }
-
+    plan_dict = workflow_plan.model_dump()
     return {
-        "planner_output": planner_output,
-        "metadata": metadata,
+        "planner_output": plan_dict,
         "execution_logs": [
-            f"[{datetime.now().isoformat()}] [planner] "
-            f"Dynamically planned {len(workflow_plan.tasks)} tasks in {planning_duration:.1f}s (Confidence: {workflow_plan.planning_confidence})"
+            f"[{datetime.now().isoformat()}] [planner] Generated {len(plan_dict.get('tasks', []))} tasks."
         ],
+        "task_status": {**state.get("task_status", {}), "planner": "completed"},
+        "llm_routing_metadata": [router.get_active_config("planner")],
+        "metadata": {
+            **state.get("metadata", {}),
+            "planner_duration_s": planning_duration
+        }
     }

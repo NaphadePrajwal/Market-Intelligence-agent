@@ -96,7 +96,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:5174", "http://127.0.0.1:5174"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -137,6 +137,12 @@ class ResearchResponse(BaseModel):
 
 
 # ?? Endpoints ?????????????????????????????????????????????????????????????????
+
+from app.api.endpoints import memory, documents, rag, llm
+app.include_router(memory.router, prefix="/api/memory", tags=["Memory"])
+app.include_router(documents.router, prefix="/api/documents", tags=["Documents"])
+app.include_router(rag.router, prefix="/api/rag", tags=["RAG"])
+app.include_router(llm.router, prefix="/api/llm", tags=["LLM Routing"])
 
 @app.get("/api/health", tags=["System"])
 async def health_check():

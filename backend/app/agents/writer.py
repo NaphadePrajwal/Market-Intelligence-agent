@@ -45,8 +45,19 @@ def run(state: GraphState) -> dict[str, Any]:
     topic = state["user_query"]
     research_results = state.get("research_results", "")
     chart_available = state.get("generated_charts", False)
+    
+    reflection_feedback = state.get("reflection_feedback", [])
+    if reflection_feedback:
+        feedback_str = "\n".join([f"- {f}" for f in reflection_feedback])
+        research_results = (
+            "CRITICAL REVISION FEEDBACK FROM SENIOR DIRECTOR:\n"
+            f"{feedback_str}\n\n"
+            "ORIGINAL RESEARCH NOTES:\n"
+            f"{research_results}"
+        )
+        
     start = datetime.now()
-    llm = _build_llm(temperature=0.3)   # Structurally expansive, grounded in facts
+    llm = _build_llm(agent_name="writer")
 
     try:
         report_draft = _run_writer(

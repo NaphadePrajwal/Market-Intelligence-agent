@@ -54,10 +54,14 @@ def run(state: GraphState) -> dict[str, Any]:
     """
     topic = state["user_query"]
     start = datetime.now()
-    llm = _build_llm(temperature=0.2)   # Precise, conservative, fact-first
+    llm = _build_llm(agent_name="researcher")
 
     try:
-        research_results = _run_researcher(topic, llm)
+        research_results = _run_researcher(
+            topic=topic,
+            llm=llm,
+            hybrid_context=state.get("hybrid_context", "")
+        )
 
         if not research_results or not research_results.strip():
             raise RuntimeError(

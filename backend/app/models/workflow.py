@@ -137,6 +137,33 @@ class WorkflowState(BaseModel):
         default_factory=list,
         description="Task IDs currently in RUNNING status (typically at most one).",
     )
+    
+    # ?? Document & Hybrid RAG (F-23) ??????????????????????????????????????????
+    uploaded_documents: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="List of document metadata objects provided by the user for this workflow.",
+    )
+    retrieved_chunks: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="List of document chunks retrieved from ChromaDB.",
+    )
+    retrieval_scores: list[float] = Field(
+        default_factory=list,
+        description="Similarity scores corresponding to retrieved chunks.",
+    )
+    retrieval_metadata: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="Metadata of the retrieved chunks (document names, pages, etc).",
+    )
+    document_context: str = Field(
+        default="",
+        description="String block containing all retrieved document text for injection.",
+    )
+    hybrid_context: str = Field(
+        default="",
+        description="String block containing merged Web Research + Memory + Documents.",
+    )
+
     failed_task_ids: list[str] = Field(
         default_factory=list,
         description="Task IDs that reached FAILED status.",
@@ -178,6 +205,110 @@ class WorkflowState(BaseModel):
     saved_path: str = Field(
         default="",
         description="Absolute filesystem path to the persisted .md report file.",
+    )
+
+    # ?? Reflection & Quality tracking ??????????????????????????????????????????
+    reflection_score: Optional[int] = Field(
+        default=None,
+        description="Most recent reflection quality score (0-100).",
+    )
+    reflection_feedback: Annotated[list[str], operator.add] = Field(
+        default_factory=list,
+        description="Accumulated feedback notes from the reflection agent.",
+    )
+    reflection_history: Annotated[list[dict[str, Any]], operator.add] = Field(
+        default_factory=list,
+        description="Historical reflection evaluations and their structured feedback.",
+    )
+    reflection_cycles: int = Field(
+        default=0,
+        description="Number of reflection evaluation cycles completed.",
+    )
+    quality_status: str = Field(
+        default="PENDING",
+        description="Current quality gate status (PENDING, REWRITE, PASS).",
+    )
+    writer_revisions: int = Field(
+        default=0,
+        description="Number of revisions the writer has completed.",
+    )
+    improvement_log: Annotated[list[str], operator.add] = Field(
+        default_factory=list,
+        description="Log of specific improvements made across cycles.",
+    )
+
+    # ?? Verification & Fact Checking ???????????????????????????????????????????
+    verification_score: Optional[int] = Field(
+        default=None,
+        description="Most recent factual verification score (0-100).",
+    )
+    verification_status: str = Field(
+        default="PENDING",
+        description="Current verification gate status (PENDING, REWRITE, PASS).",
+    )
+    confidence_score: Optional[int] = Field(
+        default=None,
+        description="Factual confidence score (0-100) assigned by Verification.",
+    )
+    trust_score: Optional[int] = Field(
+        default=None,
+        description="Final combined reliability metric.",
+    )
+
+    # ?? LLM Routing & Observability tracking ??????????????????????????????????
+    llm_routing_metadata: Annotated[list[dict[str, Any]], operator.add] = Field(
+        default_factory=list,
+        description="Metadata tracking which provider/model was used for each agent.",
+    )
+    source_quality_score: Optional[int] = Field(
+        default=None,
+        description="Aggregate credibility score of the sources used (0-100).",
+    )
+    verified_claims: int = Field(
+        default=0,
+        description="Number of factual claims successfully verified.",
+    )
+    failed_claims: int = Field(
+        default=0,
+        description="Number of unsupported or false claims detected.",
+    )
+    hallucination_count: int = Field(
+        default=0,
+        description="Number of detected hallucinations (fake facts, broken URLs).",
+    )
+    verification_feedback: Annotated[list[str], operator.add] = Field(
+        default_factory=list,
+        description="Accumulated issues and recommendations from the verification agent.",
+    )
+    verification_history: Annotated[list[dict[str, Any]], operator.add] = Field(
+        default_factory=list,
+        description="Historical verification evaluations and metrics.",
+    )
+    verification_cycles: int = Field(
+        default=0,
+        description="Number of verification evaluation cycles completed.",
+    )
+
+    # ?? Memory & Context ???????????????????????????????????????????????????????
+    retrieved_memories: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="Historical workflow memory records retrieved for context.",
+    )
+    memory_context: str = Field(
+        default="",
+        description="Stringified context summarizing past research injected into agents.",
+    )
+    memory_similarity_scores: list[float] = Field(
+        default_factory=list,
+        description="Similarity scores of retrieved memories.",
+    )
+    memory_count: int = Field(
+        default=0,
+        description="Number of memories retrieved.",
+    )
+    memory_storage_status: str = Field(
+        default="PENDING",
+        description="Status of the final memory archive (PENDING, SAVED, FAILED).",
     )
 
     # ?? Append-only execution tracking ????????????????????????????????????????

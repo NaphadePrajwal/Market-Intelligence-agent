@@ -74,8 +74,8 @@ def run(state: GraphState) -> dict[str, Any]:
 
     # Editor uses a colder temperature for zero-tolerance critiquing.
     # Writer uses a warmer temperature for the final revision pass.
-    editor_llm = _build_llm(temperature=0.1)
-    writer_llm = _build_llm(temperature=0.3)
+    editor_llm = _build_llm(agent_name="editor")
+    writer_llm = _build_llm(agent_name="writer")
 
     try:
         # ?? Step 1: Critique ???????????????????????????????????????????????????
@@ -130,6 +130,7 @@ def run(state: GraphState) -> dict[str, Any]:
                 f"Verdict: {'APPROVED' if approved else 'REVISED'} - "
                 f"{word_count} words - saved: {saved_path.name}"
             ],
+            "llm_routing_metadata": [router.get_active_config("editor")],
         }
 
     except Exception as exc:
@@ -141,8 +142,9 @@ def run(state: GraphState) -> dict[str, Any]:
                 **state.get("task_status", {}),
                 "editor": "failed",
             },
-            "errors":       [f"[editor] {str(exc)}"],
+            "errors": [f"Editor failed: {str(exc)[:200]}"],
             "execution_logs": [
-                f"[{datetime.now().isoformat()}] [editor] FAILED: {str(exc)[:200]}"
+                f"[{datetime.now().isoformat()}] [editor] FAILED: {str(exc)[:100]}"
             ],
+            "llm_routing_metadata": [router.get_active_config("editor")],
         }

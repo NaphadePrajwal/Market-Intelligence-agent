@@ -53,7 +53,7 @@ def run(state: GraphState) -> dict[str, Any]:
     """
     research_results = state.get("research_results", "")
     start = datetime.now()
-    llm = _build_llm(temperature=0.2)   # Precise code generation
+    llm = _build_llm(agent_name="analyst")
 
     try:
         chart_ok, chart_status = _run_chart_generator(research_results, llm)

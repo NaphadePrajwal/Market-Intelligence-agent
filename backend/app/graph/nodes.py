@@ -62,6 +62,7 @@ def planner_node(state: WorkflowState) -> dict[str, Any]:
     # 1. Adapter dict - planner_agent uses dict access
     agent_ctx: dict[str, Any] = {
         "user_query": state.user_query,
+        "memory_context": state.memory_context,
         "task_status": {},
     }
 
@@ -70,10 +71,10 @@ def planner_node(state: WorkflowState) -> dict[str, Any]:
 
     # 3. Create pipeline tasks via WorkflowService (dynamically from LLM output)
     planner_output = agent_result.get("planner_output", {})
-    plan_data = planner_output.get("plan", {})
+    plan_data = planner_output
     
     # If planning failed completely, we still want to record the planner task that failed
-    if not plan_data:
+    if not plan_data or not plan_data.get("tasks"):
         # Fallback empty plan in case of critical error, just to register the planner task
         plan_data = {"tasks": []}
 

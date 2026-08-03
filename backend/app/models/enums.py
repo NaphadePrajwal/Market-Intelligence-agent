@@ -95,4 +95,6 @@ class AgentType(str, Enum):
     RESEARCH = "research"  # Lead Market Research Specialist
     ANALYSIS = "analysis"  # Lead Quantitative Data Analyst
     WRITER   = "writer"    # Executive Writer
+    REFLECTION = "reflection" # Autonomous quality evaluator
+    VERIFICATION = "verification" # Factual verification and hallucination detection
     EDITOR   = "editor"    # Senior Editorial Director

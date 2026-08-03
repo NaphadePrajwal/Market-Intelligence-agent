@@ -49,6 +49,7 @@ Architecture decisions:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections import OrderedDict
 from datetime import datetime
@@ -60,6 +61,8 @@ from langgraph.graph import StateGraph, END
 
 from app.graph.nodes import planner_node          # existing planner - not modified
 from app.graph.router import route_after_node      # existing fatal-failure router
+from app.graph.memory_nodes import memory_storage_node
+from app.graph.retrieval_nodes import hybrid_retrieval_node
 from app.models.enums import AgentType, WorkflowStatus
 from app.models.task import Task
 from app.models.workflow import WorkflowState
@@ -76,10 +79,11 @@ from app.execution.execution_engine import ExecutionEngine, _set_engine, get_eng
 import app.agents.researcher as researcher_agent
 import app.agents.analyst    as analyst_agent
 import app.agents.writer     as writer_agent
+import app.agents.reflection as reflection_agent
+import app.agents.verification as verification_agent
 import app.agents.editor     as editor_agent
 
 logger = logging.getLogger(__name__)
-
 
 # ??????????????????????????????????????????????????????????????????????????????
 # SECTION 1 - Agent Adapters
@@ -92,14 +96,12 @@ logger = logging.getLogger(__name__)
 def _research_context(task: Task, state: WorkflowState) -> dict[str, Any]:
     """
     Build the research agent's input context.
-
-    The research agent needs only the user query. It uses DuckDuckGo search
-    and BeautifulSoup scraping - no prior agent output required.
     """
     return {
         "user_query":       state.user_query,
-        "research_results": state.research_results,  # empty on first call
+        "research_results": state.research_results,
         "generated_charts": state.generated_charts,
+        "memory_context":   state.memory_context,
         "task_status":      {},
     }
 
@@ -107,9 +109,6 @@ def _research_context(task: Task, state: WorkflowState) -> dict[str, Any]:
 def _analysis_context(task: Task, state: WorkflowState) -> dict[str, Any]:
     """
     Build the analysis agent's input context.
-
-    The analyst needs the research output to extract numerical data and
-    generate matplotlib charts.
     """
     return {
         "user_query":       state.user_query,
@@ -122,9 +121,6 @@ def _analysis_context(task: Task, state: WorkflowState) -> dict[str, Any]:
 def _writer_context(task: Task, state: WorkflowState) -> dict[str, Any]:
     """
     Build the writer agent's input context.
-
-    The writer needs the research text and whether charts were generated
-    (to include chart references in the draft).
     """
     return {
         "user_query":       state.user_query,
@@ -134,11 +130,38 @@ def _writer_context(task: Task, state: WorkflowState) -> dict[str, Any]:
     }
 
 
+def _reflection_context(task: Task, state: WorkflowState) -> dict[str, Any]:
+    """
+    Build the reflection agent's input context.
+    """
+    return {
+        "user_query":       state.user_query,
+        "report_draft":     state.report_draft,
+        "reflection_cycles": state.reflection_cycles,
+        "current_task_id":  task.id,
+        "all_tasks":        state.tasks,
+        "task_status":      {},
+    }
+
+
+def _verification_context(task: Task, state: WorkflowState) -> dict[str, Any]:
+    """
+    Build the verification agent's input context.
+    """
+    return {
+        "user_query":       state.user_query,
+        "research_results": state.research_results,
+        "report_draft":     state.report_draft,
+        "verification_cycles": state.verification_cycles,
+        "current_task_id":  task.id,
+        "all_tasks":        state.tasks,
+        "task_status":      {},
+    }
+
+
 def _editor_context(task: Task, state: WorkflowState) -> dict[str, Any]:
     """
     Build the editor agent's input context.
-
-    The editor needs the research text and the writer's first draft.
     """
     return {
         "user_query":       state.user_query,
@@ -168,7 +191,7 @@ _ANALYSIS_ADAPTER = AgentAdapter(
     run_fn=analyst_agent.run,
     context_builder=_analysis_context,
     output_keys=["generated_charts", "chart_status", "extracted_metrics"],
-    is_fatal_on_failure=False,   # NON-FATAL: chart failure never aborts the pipeline
+    is_fatal_on_failure=False,
     description=(
         "Quantitative data analyst. "
         "Extracts numerical trends from research and generates matplotlib charts. "
@@ -185,6 +208,38 @@ _WRITER_ADAPTER = AgentAdapter(
     description=(
         "Executive report writer. "
         "Produces a structured first-draft markdown report from research findings."
+    ),
+)
+
+_REFLECTION_ADAPTER = AgentAdapter(
+    agent_type=AgentType.REFLECTION,
+    run_fn=reflection_agent.run,
+    context_builder=_reflection_context,
+    output_keys=[
+        "reflection_score", "quality_status", "reflection_cycles", "writer_revisions",
+        "reflection_feedback", "improvement_log", "reflection_history", "tasks"
+    ],
+    is_fatal_on_failure=True,
+    description=(
+        "Autonomous Quality Evaluator. "
+        "Evaluates the writer's draft and conditionally spawns new writer tasks if quality is low."
+    ),
+)
+
+_VERIFICATION_ADAPTER = AgentAdapter(
+    agent_type=AgentType.VERIFICATION,
+    run_fn=verification_agent.run,
+    context_builder=_verification_context,
+    output_keys=[
+        "verification_score", "verification_status", "verification_cycles", "writer_revisions",
+        "confidence_score", "trust_score", "source_quality_score",
+        "verified_claims", "failed_claims", "hallucination_count",
+        "verification_feedback", "verification_history", "tasks"
+    ],
+    is_fatal_on_failure=True,
+    description=(
+        "Autonomous Factual Verifier. "
+        "Evaluates the drafted report for hallucinations and factual accuracy against research results."
     ),
 )
 
@@ -209,22 +264,13 @@ _EDITOR_ADAPTER = AgentAdapter(
 def _populate_registry(registry: AgentRegistry) -> None:
     """
     Register all pipeline agent adapters in the given registry.
-
-    Called at module import time for the default registry.
-    Called with a fresh registry in tests to avoid shared state.
-
-    Adding a new agent type requires:
-    1. Define an AgentAdapter above.
-    2. Add one registry.register() call here.
-    No other files need to change.
-
-    Args:
-        registry: The AgentRegistry to populate.
     """
-    registry.register(AgentType.RESEARCH, _RESEARCH_ADAPTER)
-    registry.register(AgentType.ANALYSIS, _ANALYSIS_ADAPTER)
-    registry.register(AgentType.WRITER,   _WRITER_ADAPTER)
-    registry.register(AgentType.EDITOR,   _EDITOR_ADAPTER)
+    registry.register(AgentType.RESEARCH,   _RESEARCH_ADAPTER)
+    registry.register(AgentType.ANALYSIS,   _ANALYSIS_ADAPTER)
+    registry.register(AgentType.WRITER,     _WRITER_ADAPTER)
+    registry.register(AgentType.REFLECTION, _REFLECTION_ADAPTER)
+    registry.register(AgentType.VERIFICATION, _VERIFICATION_ADAPTER)
+    registry.register(AgentType.EDITOR,     _EDITOR_ADAPTER)
 
     logger.info(
         "[workflow_runner] Registered %d agents: %s",
@@ -275,17 +321,16 @@ def build_engine(registry: Optional[AgentRegistry] = None) -> ExecutionEngine:
 
 def execute_task_node(state: WorkflowState) -> dict[str, Any]:
     """
-    LangGraph node function - executes ONE task per graph step.
+    LangGraph node function - executes ALL ready tasks concurrently per graph step.
 
     Called by LangGraph on each iteration of the execution loop.
-    Delegates entirely to ExecutionEngine.run_next_task().
+    Delegates entirely to ExecutionEngine.run_ready_tasks().
 
-    Design: One task per LangGraph step (not a loop inside the node).
-    This means LangGraph captures state after EVERY task, enabling:
-    - Fine-grained checkpointing (resume from any task boundary)
+    Design: One batch of tasks per LangGraph step.
+    This means LangGraph captures state after EVERY batch execution, enabling:
+    - Fine-grained checkpointing
     - Live streaming of progress
-    - Human-in-the-loop insertion between any two tasks (future)
-    - Per-task observability in LangGraph Studio
+    - Per-batch observability in LangGraph Studio
 
     Args:
         state: Current WorkflowState.
@@ -294,7 +339,7 @@ def execute_task_node(state: WorkflowState) -> dict[str, Any]:
         Partial state update dict for LangGraph to merge.
     """
     engine = get_engine()
-    return engine.run_next_task(state)
+    return asyncio.run(engine.run_ready_tasks(state))
 
 
 def route_after_execution(state: WorkflowState) -> Literal["continue", "end"]:
@@ -360,25 +405,31 @@ def build_dynamic_graph():
     workflow: StateGraph = StateGraph(WorkflowState)
 
     # ?? Nodes ?????????????????????????????????????????????????????????????????
+    workflow.add_node("hybrid_retrieval", hybrid_retrieval_node)
     workflow.add_node("planner",      planner_node)
     workflow.add_node("execute_task", execute_task_node)
+    workflow.add_node("memory_storage", memory_storage_node)
 
     # ?? Entry point ????????????????????????????????????????????????????????????
-    workflow.set_entry_point("planner")
+    workflow.set_entry_point("hybrid_retrieval")
+    workflow.add_edge("hybrid_retrieval", "planner")
 
     # ?? Planner -> execute_task (with fatal failure short-circuit) ?????????????
     workflow.add_conditional_edges(
         "planner",
         route_after_node,            # existing router from graph/router.py
-        {"continue": "execute_task", "end": END},
+        {"continue": "execute_task", "end": "memory_storage"},
     )
 
     # ?? Execution loop: execute_task -> route -> execute_task (or END) ??????????
     workflow.add_conditional_edges(
         "execute_task",
         route_after_execution,
-        {"continue": "execute_task", "end": END},
+        {"continue": "execute_task", "end": "memory_storage"},
     )
+    
+    # ?? Memory storage -> END
+    workflow.add_edge("memory_storage", END)
 
     compiled = workflow.compile()
     logger.info("[workflow_runner] dynamic_research_graph compiled")

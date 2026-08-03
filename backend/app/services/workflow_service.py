@@ -203,6 +203,56 @@ def create_tasks_from_plan(
             metadata=meta,
         ).model_dump()
 
+    # ?? INJECT REFLECTION & VERIFICATION AGENTS ??
+    # Identify all writer tasks in the generated plan
+    writer_task_ids = [tid for tid, t in tasks.items() if t.get("agent") == AgentType.WRITER.value]
+    
+    for writer_id in writer_task_ids:
+        reflection_id = f"reflection_for_{writer_id}"
+        verification_id = f"verification_for_{writer_id}"
+        
+        # 1. Create a Reflection task that depends on the Writer
+        tasks[reflection_id] = Task(
+            id=reflection_id,
+            title="Autonomous Quality Reflection",
+            description="Evaluate the writer's report draft against rigorous quality standards.",
+            agent=AgentType.REFLECTION,
+            priority=Priority.HIGH,
+            depends_on=[writer_id],
+            execution_metadata=ExecutionMetadata(
+                estimated_duration_s=30.0,
+                estimated_token_usage=1500,
+            ),
+            tags=["quality", "reflection"],
+            metadata={"workflow_position": "quality_gate"}
+        ).model_dump()
+
+        # 2. Create a Verification task that depends on Reflection
+        tasks[verification_id] = Task(
+            id=verification_id,
+            title="Autonomous Factual Verification",
+            description="Fact-check the report, validate sources, and detect hallucinations.",
+            agent=AgentType.VERIFICATION,
+            priority=Priority.HIGH,
+            depends_on=[reflection_id],
+            execution_metadata=ExecutionMetadata(
+                estimated_duration_s=45.0,
+                estimated_token_usage=2000,
+            ),
+            tags=["quality", "verification", "fact-check"],
+            metadata={"workflow_position": "verification_gate"}
+        ).model_dump()
+        
+        # 3. Update any downstream tasks to depend on Verification instead of Writer
+        for tid, t_dict in tasks.items():
+            if tid in [reflection_id, verification_id]:
+                continue
+            if writer_id in t_dict.get("depends_on", []):
+                t_dict["depends_on"] = [
+                    dep if dep != writer_id else verification_id
+                    for dep in t_dict["depends_on"]
+                ]
+
     return tasks
 
 
@@ -539,6 +589,25 @@ def get_summary(state: WorkflowState) -> dict[str, Any]:
         "total_duration_s":  duration_s,
         "errors":            state.errors,
         "final_report":      state.final_report or None,
+        "reflection_score":  state.reflection_score,
+        "quality_status":    state.quality_status,
+        "reflection_cycles": state.reflection_cycles,
+        "writer_revisions":  state.writer_revisions,
+        "verification_score": state.verification_score,
+        "verification_status": state.verification_status,
+        "hallucination_count": state.hallucination_count,
+        "confidence_score":  state.confidence_score,
+        "trust_score":       state.trust_score,
+        "llm_routing_metadata": state.llm_routing_metadata,
+        "source_quality_score": state.source_quality_score,
+        "verified_claims":   state.verified_claims,
+        "failed_claims":     state.failed_claims,
+        "verification_cycles": state.verification_cycles,
+        "memory_count":      state.memory_count,
+        "memory_storage_status": state.memory_storage_status,
+        "retrieved_memories": state.retrieved_memories,
+        "memory_similarity_scores": state.memory_similarity_scores,
+        "retrieval_metadata": state.retrieval_metadata,
     }
 
 

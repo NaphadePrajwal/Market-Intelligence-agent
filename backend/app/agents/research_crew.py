@@ -24,9 +24,11 @@ os.environ.setdefault("PYTHONUTF8", "1")
 
 from dotenv import load_dotenv
 from langchain.agents import AgentExecutor, create_openai_tools_agent
+from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+from langchain_core.messages import AIMessage
+from app.llm.router import router
 from langchain_core.output_parsers import StrOutputParser
-from langchain_groq import ChatGroq
 
 from app.tools.search_tools import web_search, web_scraper
 
@@ -75,22 +77,13 @@ def _persist_report(topic: str, report: str) -> Path:
     return path
 
 
-def _build_llm(temperature: float = 0.2) -> ChatGroq:
-    api_key = os.getenv("GROQ_API_KEY")
-    if not api_key:
-        raise EnvironmentError(
-            "GROQ_API_KEY is not set. Add it to backend/.env and restart."
-        )
-    return ChatGroq(
-        model_name=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
-        temperature=temperature,
-        groq_api_key=api_key,
-    )
+def _build_llm(agent_name: str) -> BaseChatModel:
+    return router.get_model(agent_name=agent_name)
 
 
 # ?? Agent 1: Lead Researcher ??????????????????????????????????????????????????
 
-def _run_researcher(topic: str, llm: ChatGroq) -> str:
+def _run_researcher(topic: str, llm: BaseChatModel, hybrid_context: str = "") -> str:
     """
     Senior Market Research Specialist.
     Uses WebSearchTool + WebScraperTool to harvest raw intelligence.
@@ -115,7 +108,7 @@ def _run_researcher(topic: str, llm: ChatGroq) -> str:
 
     prompt = ChatPromptTemplate.from_messages([
         ("system", system_prompt),
-        ("human", "Research this topic in depth: {input}"),
+        ("human", "Research this topic in depth: {input}\n\n{hybrid_context}"),
         MessagesPlaceholder("agent_scratchpad"),
     ])
 
@@ -129,13 +122,16 @@ def _run_researcher(topic: str, llm: ChatGroq) -> str:
         handle_parsing_errors=True,
     )
 
-    result = executor.invoke({"input": topic})
+    result = executor.invoke({
+        "input": topic,
+        "hybrid_context": hybrid_context
+    })
     return result.get("output", "")
 
 
 # ?? Agent 2: Executive Writer ?????????????????????????????????????????????????
 
-def _run_writer(topic: str, research_notes: str, llm: ChatGroq) -> str:
+def _run_writer(topic: str, research_notes: str, llm: BaseChatModel) -> str:
     """
     Expert Business Intelligence Writer.
     No web tools - works purely from the researcher's notes.
