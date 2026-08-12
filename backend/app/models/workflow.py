@@ -242,17 +242,68 @@ class WorkflowState(BaseModel):
         default=None,
         description="Most recent factual verification score (0-100).",
     )
+
+    confidence_score: Optional[int] = Field(
+        default=None,
+        description="Confidence score for the factual claims in the report (0-100).",
+    )
+
+    # ?? Learning & Analytics ??????????????????????????????????????????????????
+    analytics: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Generated analytics for the workflow.",
+    )
+    performance_metrics: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Detailed metrics across agents/LLMs.",
+    )
+    recommendations: list[str] = Field(
+        default_factory=list,
+        description="Autonomous recommendations generated from historical data.",
+    )
+    learning_summary: str = Field(
+        default="",
+        description="Summary of what the system learned from this workflow execution.",
+    )
+
     verification_status: str = Field(
         default="PENDING",
         description="Current verification gate status (PENDING, REWRITE, PASS).",
     )
-    confidence_score: Optional[int] = Field(
-        default=None,
-        description="Factual confidence score (0-100) assigned by Verification.",
-    )
+    # Removed dangling lines
     trust_score: Optional[int] = Field(
         default=None,
         description="Final combined reliability metric.",
+    )
+
+    # ?? Human-in-the-Loop (HITL) ???????????????????????????????????????????????
+    approval_status: str = Field(
+        default="PENDING",
+        description="Status of human review (PENDING, APPROVED, REJECTED, REVISION_REQUESTED).",
+    )
+    reviewer: Optional[str] = Field(
+        default=None,
+        description="Identifier of the human reviewer who made the decision.",
+    )
+    review_comments: Optional[str] = Field(
+        default=None,
+        description="Comments left by the human reviewer.",
+    )
+    approval_timestamp: Optional[datetime] = Field(
+        default=None,
+        description="Wall-clock time when the approval decision was made.",
+    )
+    approval_history: Annotated[list[dict[str, Any]], operator.add] = Field(
+        default_factory=list,
+        description="Historical log of all review actions taken on this workflow.",
+    )
+    revision_requested: bool = Field(
+        default=False,
+        description="Flag indicating if the reviewer requested a revision loop.",
+    )
+    revision_reason: Optional[str] = Field(
+        default=None,
+        description="Reason provided for the revision request.",
     )
 
     # ?? LLM Routing & Observability tracking ??????????????????????????????????
@@ -375,4 +426,26 @@ class WorkflowState(BaseModel):
     completed_at: Optional[datetime] = Field(
         default=None,
         description="Wall-clock time when the final node finished.",
+    )
+
+    # ?? Scheduling & Templates ????????????????????????????????????????????????
+    template_id: Optional[str] = Field(
+        default=None,
+        description="ID of the workflow template if this execution was spawned from a template."
+    )
+    template_name: Optional[str] = Field(
+        default=None,
+        description="Name of the workflow template."
+    )
+    trigger_type: Optional[str] = Field(
+        default="manual",
+        description="Trigger type: manual, scheduled, api_trigger, etc."
+    )
+    schedule_id: Optional[str] = Field(
+        default=None,
+        description="ID of the schedule if this was a scheduled execution."
+    )
+    execution_source: Optional[str] = Field(
+        default="api",
+        description="Source of the execution: api, scheduler, webhook, etc."
     )

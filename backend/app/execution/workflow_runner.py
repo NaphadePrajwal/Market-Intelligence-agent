@@ -81,6 +81,7 @@ import app.agents.analyst    as analyst_agent
 import app.agents.writer     as writer_agent
 import app.agents.reflection as reflection_agent
 import app.agents.verification as verification_agent
+import app.agents.approval_manager as approval_manager
 import app.agents.editor     as editor_agent
 
 logger = logging.getLogger(__name__)
@@ -156,6 +157,18 @@ def _verification_context(task: Task, state: WorkflowState) -> dict[str, Any]:
         "current_task_id":  task.id,
         "all_tasks":        state.tasks,
         "task_status":      {},
+    }
+
+
+def _approval_context(task: Task, state: WorkflowState) -> dict[str, Any]:
+    """
+    Build the approval manager's input context.
+    """
+    return {
+        "user_query": state.user_query,
+        "verification_score": state.verification_score,
+        "hallucination_count": state.hallucination_count,
+        "revision_requested": state.revision_requested,
     }
 
 
@@ -243,6 +256,18 @@ _VERIFICATION_ADAPTER = AgentAdapter(
     ),
 )
 
+_APPROVAL_ADAPTER = AgentAdapter(
+    agent_type=AgentType.APPROVAL,
+    run_fn=approval_manager.run,
+    context_builder=_approval_context,
+    output_keys=["approval_status", "workflow_status", "revision_requested", "execution_logs"],
+    is_fatal_on_failure=True,
+    description=(
+        "Human-in-the-Loop Gatekeeper. "
+        "Evaluates verification metrics and pauses the workflow for human approval if required."
+    ),
+)
+
 _EDITOR_ADAPTER = AgentAdapter(
     agent_type=AgentType.EDITOR,
     run_fn=editor_agent.run,
@@ -270,6 +295,7 @@ def _populate_registry(registry: AgentRegistry) -> None:
     registry.register(AgentType.WRITER,     _WRITER_ADAPTER)
     registry.register(AgentType.REFLECTION, _REFLECTION_ADAPTER)
     registry.register(AgentType.VERIFICATION, _VERIFICATION_ADAPTER)
+    registry.register(AgentType.APPROVAL,   _APPROVAL_ADAPTER)
     registry.register(AgentType.EDITOR,     _EDITOR_ADAPTER)
 
     logger.info(
@@ -342,7 +368,7 @@ def execute_task_node(state: WorkflowState) -> dict[str, Any]:
     return asyncio.run(engine.run_ready_tasks(state))
 
 
-def route_after_execution(state: WorkflowState) -> Literal["continue", "end"]:
+def route_after_execution(state: WorkflowState) -> Literal["continue", "end", "pause"]:
     """
     Conditional edge function after execute_task_node.
 
@@ -363,6 +389,11 @@ def route_after_execution(state: WorkflowState) -> Literal["continue", "end"]:
             "[router] Fatal failure at node=%s -> routing to END", state.failed_node
         )
         return "end"
+
+    # HITL Pause
+    if state.workflow_status == WorkflowStatus.WAITING_APPROVAL:
+        logger.info("[router] Paused for HITL approval -> routing to END (pause)")
+        return "pause"
 
     # Check if engine has more tasks to run
     engine = get_engine()
@@ -425,7 +456,7 @@ def build_dynamic_graph():
     workflow.add_conditional_edges(
         "execute_task",
         route_after_execution,
-        {"continue": "execute_task", "end": "memory_storage"},
+        {"continue": "execute_task", "end": "memory_storage", "pause": END},
     )
     
     # ?? Memory storage -> END
@@ -506,6 +537,7 @@ def _run_graph_streaming(workflow_id: str) -> None:
     Execute the research graph and stream state updates to the registry in real-time.
     Intended to be run in a background thread pool.
     """
+    from app.services.analytics_service import process_workflow_completion
     state = get_dynamic_workflow(workflow_id)
     if not state:
         logger.error("[dynamic_runner] Workflow %s not found in registry", workflow_id)
@@ -533,6 +565,7 @@ def _run_graph_streaming(workflow_id: str) -> None:
             updated = final_state.model_copy(update={
                 "workflow_status": WorkflowStatus.FAILED
             })
+            updated = process_workflow_completion(updated)
             _register_dynamic_workflow(updated)
         else:
             logger.info(
@@ -542,10 +575,14 @@ def _run_graph_streaming(workflow_id: str) -> None:
             )
             if final_state:
                 from app.models.enums import WorkflowStatus
-                updated = final_state.model_copy(update={
-                    "workflow_status": WorkflowStatus.COMPLETED
-                })
-                _register_dynamic_workflow(updated)
+                if final_state.workflow_status != WorkflowStatus.WAITING_APPROVAL:
+                    updated = final_state.model_copy(update={
+                        "workflow_status": WorkflowStatus.COMPLETED
+                    })
+                    updated = process_workflow_completion(updated)
+                    _register_dynamic_workflow(updated)
+                else:
+                    logger.info("[dynamic_runner] Pipeline paused for human approval.")
             
     except Exception as exc:
         logger.exception("[dynamic_runner] Unexpected background thread exception: %s", exc)
@@ -557,4 +594,5 @@ def _run_graph_streaming(workflow_id: str) -> None:
                 "workflow_status": WorkflowStatus.FAILED,
                 "errors": err_state.errors + [f"Unhandled background thread exception: {exc}"]
             })
+            updated = process_workflow_completion(updated)
             _register_dynamic_workflow(updated)

@@ -20,9 +20,12 @@ function formatPath(path) {
   return '…/' + parts.slice(-2).join('/')
 }
 
+import ExportDialog from './ExportDialog'
+
 export default function ReportDisplay({ report, onReset }) {
   const [copied,   setCopied]   = useState(false)
   const [showTop,  setShowTop]  = useState(false)
+  const [showExport, setShowExport] = useState(false)
 
   // Show scroll-to-top button after scrolling down
   React.useEffect(() => {
@@ -124,6 +127,13 @@ export default function ReportDisplay({ report, onReset }) {
           >
             <Download size={14} /> Download .md
           </button>
+          
+          <button
+            onClick={() => setShowExport(true)}
+            className="btn-ghost flex items-center gap-2 px-4 py-2 rounded-xl text-[13px] font-semibold"
+          >
+            <FileText size={14} /> Export Report
+          </button>
 
           <button
             id="new-research-btn"
@@ -185,6 +195,10 @@ export default function ReportDisplay({ report, onReset }) {
         >
           <ChevronUp size={18} strokeWidth={2.5} />
         </button>
+      )}
+      
+      {showExport && (
+        <ExportDialog workflowId={report.workflow_id} onClose={() => setShowExport(false)} />
       )}
     </div>
   )

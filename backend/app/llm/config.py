@@ -8,7 +8,7 @@ class LLMConfig(BaseModel):
     temperature: float = 0.2
     max_tokens: int = 4096
     timeout: int = 60
-    max_retries: int = 2
+    max_retries: int = 3
     streaming: bool = False
 
 def get_routing_config(agent_name: str) -> LLMConfig:

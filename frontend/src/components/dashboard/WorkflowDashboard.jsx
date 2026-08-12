@@ -10,7 +10,7 @@ import TaskDetailsDrawer from './TaskDetailsDrawer'
 
 export default function WorkflowDashboard({ summary, tasks, logs, metrics }) {
   const [selectedTaskId, setSelectedTaskId] = useState(null)
-  const isDone = summary?.workflow_status === 'COMPLETED'
+  const isDone = summary?.workflow_status === 'completed'
 
   return (
     <div className="flex flex-col gap-6 animate-fade-in">

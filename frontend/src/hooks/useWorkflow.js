@@ -32,7 +32,7 @@ export function useWorkflow(workflowId) {
     setIsLoading(true)
     setError(null)
 
-    const TERMINAL_STATES = new Set(['COMPLETED', 'FAILED'])
+    const TERMINAL_STATES = new Set(['completed', 'failed', 'waiting_approval'])
 
     const pollData = async () => {
       try {

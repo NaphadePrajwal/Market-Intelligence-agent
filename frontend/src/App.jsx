@@ -1,14 +1,20 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { launchResearch } from './services/api'
 import { useLocalStorage } from './hooks/useLocalStorage'
 import Dashboard from './components/Dashboard'
 import DocumentManagement from './components/DocumentManagement'
+import ReviewQueue from './components/ReviewQueue'
+import Analytics from './components/Analytics'
+import Templates from './components/Templates'
+import Scheduler from './components/Scheduler'
+import ExportDashboard from './components/ExportDashboard'
+import AppShell from './components/AppShell'
+import { ThemeProvider } from './components/ThemeProvider'
 
 export default function App() {
   const [topic, setTopic] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
-  const [report, setReport] = useState(null) // Keep for backward compatibility or direct final report rendering
 
   // Manage workflow history
   const [history, setHistory] = useLocalStorage('workflow_history', [])
@@ -21,7 +27,6 @@ export default function App() {
 
     setLoading(true)
     setError(null)
-    setReport(null)
 
     try {
       // Launch research. Backend returns ResearchResponse
@@ -60,7 +65,6 @@ export default function App() {
   // ── Reset to initial state ────────────────────────────────────────────────
   const handleReset = () => {
     setCurrentWorkflowId(null)
-    setReport(null)
     setError(null)
     setTopic('')
   }
@@ -68,46 +72,58 @@ export default function App() {
   // ── Handle selecting past workflow ────────────────────────────────────────
   const handleSelectWorkflow = (id) => {
     setCurrentWorkflowId(id)
-    setReport(null) // We can rely on dashboard fetching the summary instead
     setTopic('')
   }
 
   const [activeTab, setActiveTab] = useState('dashboard')
 
   return (
-    <div className="min-h-screen bg-surface flex flex-col relative overflow-x-hidden">
-      {/* Tab Navigation Overlay */}
-      <div className="absolute top-4 right-1/2 translate-x-1/2 z-50 flex gap-2 bg-black/40 backdrop-blur-md p-1 rounded-full border border-white/10">
-        <button 
-          onClick={() => setActiveTab('dashboard')} 
-          className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${activeTab === 'dashboard' ? 'bg-white/20 text-white' : 'text-muted hover:text-white'}`}
-        >
-          Workflows
-        </button>
-        <button 
-          onClick={() => setActiveTab('documents')} 
-          className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${activeTab === 'documents' ? 'bg-white/20 text-white' : 'text-muted hover:text-white'}`}
-        >
-          Document Library
-        </button>
-      </div>
+    <ThemeProvider>
+      <AppShell
+        activeTab={activeTab}
+        onNavigate={setActiveTab}
+        onNewResearch={() => { handleReset(); setActiveTab('dashboard') }}
+        workflowActive={loading || Boolean(currentWorkflowId)}
+      >
+        {activeTab === 'dashboard' && (
+          <Dashboard
+            topic={topic}
+            setTopic={setTopic}
+            loading={loading}
+            error={error}
+            onResearch={handleResearch}
+            onReset={handleReset}
+            
+            history={history}
+            currentWorkflowId={currentWorkflowId}
+            onSelectWorkflow={handleSelectWorkflow}
+          />
+        )}
+        
+        {activeTab === 'reviews' && (
+          <ReviewQueue />
+        )}
 
-      {activeTab === 'dashboard' ? (
-        <Dashboard
-          topic={topic}
-          setTopic={setTopic}
-          loading={loading}
-          error={error}
-          onResearch={handleResearch}
-          onReset={handleReset}
-          
-          history={history}
-          currentWorkflowId={currentWorkflowId}
-          onSelectWorkflow={handleSelectWorkflow}
-        />
-      ) : (
-        <DocumentManagement />
-      )}
-    </div>
+        {activeTab === 'documents' && (
+          <DocumentManagement />
+        )}
+
+        {activeTab === 'analytics' && (
+          <Analytics />
+        )}
+
+        {activeTab === 'templates' && (
+          <Templates />
+        )}
+
+        {activeTab === 'scheduler' && (
+          <Scheduler />
+        )}
+
+        {activeTab === 'export' && (
+          <ExportDashboard />
+        )}
+      </AppShell>
+    </ThemeProvider>
   )
 }

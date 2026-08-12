@@ -170,7 +170,8 @@ def run(state: Any) -> dict[str, Any]:
         
         # Update downstream tasks to depend on the new Verification task
         for tid, t_raw in all_tasks.items():
-            if t_raw.get("status") in ["PLANNED", "READY"]:
+            status_val = getattr(t_raw.get("status"), "value", t_raw.get("status"))
+            if status_val in ["planned", "ready", "PLANNED", "READY"]:
                 deps = t_raw.get("depends_on", [])
                 if current_task_id in deps:
                     updated_task = Task(**t_raw)
@@ -264,7 +265,8 @@ def run(state: Any) -> dict[str, Any]:
         ).model_dump()
         
         for tid, t_raw in all_tasks.items():
-            if t_raw.get("status") in ["PLANNED", "READY"]:
+            status_val = getattr(t_raw.get("status"), "value", t_raw.get("status"))
+            if status_val in ["planned", "ready", "PLANNED", "READY"]:
                 deps = t_raw.get("depends_on", [])
                 if current_task_id in deps:
                     updated_task = Task(**t_raw)

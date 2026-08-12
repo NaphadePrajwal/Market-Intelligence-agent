@@ -24,7 +24,7 @@ from typing import Any
 from app.agents.research_crew import _build_llm, _run_writer
 from app.graph.state import GraphState
 
-_COOLDOWN_SECONDS: int = 12
+_COOLDOWN_SECONDS: int = 60
 
 
 def run(state: GraphState) -> dict[str, Any]:

@@ -23,6 +23,10 @@ Endpoints (new - workflow observability):
 import sys
 import io
 import os
+from dotenv import load_dotenv
+
+# Force reload from .env in case terminal cached older models
+load_dotenv(override=True)
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Optional
@@ -94,6 +98,12 @@ app = FastAPI(
     version="1.0.0",
 )
 
+@app.on_event("startup")
+async def startup_event():
+    from app.services.scheduler_service import start_scheduler
+    start_scheduler()
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:5174", "http://127.0.0.1:5174"],
@@ -101,6 +111,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
 
 REPORTS_DIR = Path(__file__).resolve().parents[1] / "reports"
 REPORTS_DIR.mkdir(exist_ok=True)
@@ -119,8 +131,8 @@ def _is_key_configured() -> bool:
 class ResearchRequest(BaseModel):
     topic: str = Field(
         ...,
-        min_length=3,
-        max_length=500,
+        min_length=0,
+        max_length=100000,
         description="The market, industry trend, or research topic to analyse.",
         examples=["Global EV Battery Market 2025"],
     )
@@ -138,11 +150,17 @@ class ResearchResponse(BaseModel):
 
 # ?? Endpoints ?????????????????????????????????????????????????????????????????
 
-from app.api.endpoints import memory, documents, rag, llm
+from app.api.endpoints import memory, documents, rag, llm, reviews
+from app.api import analytics, scheduler, export
 app.include_router(memory.router, prefix="/api/memory", tags=["Memory"])
 app.include_router(documents.router, prefix="/api/documents", tags=["Documents"])
+app.include_router(analytics.router)
+app.include_router(scheduler.router)
+app.include_router(scheduler.template_router)
 app.include_router(rag.router, prefix="/api/rag", tags=["RAG"])
 app.include_router(llm.router, prefix="/api/llm", tags=["LLM Routing"])
+app.include_router(reviews.router, prefix="/api/reviews", tags=["HITL Reviews"])
+app.include_router(export.router, prefix="/api/export", tags=["Export Engine"])
 
 @app.get("/api/health", tags=["System"])
 async def health_check():

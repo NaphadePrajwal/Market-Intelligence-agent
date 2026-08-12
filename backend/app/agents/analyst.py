@@ -20,6 +20,10 @@ Design rationale:
 
 from __future__ import annotations
 
+import os
+import re
+import subprocess
+import tempfile
 import time
 from datetime import datetime
 from typing import Any
@@ -29,10 +33,57 @@ from app.graph.state import GraphState
 
 
 def _run_chart_generator(research_results: str, llm) -> tuple[bool, str]:
-    """Stub: chart generation not implemented - non-fatal, pipeline continues."""
-    return False, "Chart generation not implemented in legacy pipeline"
+    """Generates a matplotlib python script via LLM and executes it."""
+    prompt = f"""
+    You are an expert Data Analyst and Python programmer.
+    Analyze the following research results and extract any numerical trends or data points.
+    Write a Python script using `matplotlib` to visualize this data in a professional, clean chart.
+    
+    Requirements:
+    1. The script MUST save the output chart exactly to this absolute path:
+       `d:/market_intelligence_agent/frontend/public/charts/market_trend.png`
+    2. Ensure the directory exists before saving (create it if not).
+    3. Do NOT use plt.show(), only plt.savefig().
+    4. Provide ONLY the Python code in a single markdown block (```python ... ```). Do not include any explanations.
+    
+    Research Results:
+    {research_results}
+    """
+    
+    try:
+        response = llm.invoke(prompt)
+        content = getattr(response, "content", str(response))
+        
+        # Extract python code
+        match = re.search(r"```(?:python)?\n(.*?)```", content, re.DOTALL)
+        if not match:
+            return False, "Failed to parse Python code from LLM response."
+            
+        code = match.group(1).strip()
+        
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.py', delete=False) as f:
+            f.write(code)
+            temp_path = f.name
+            
+        try:
+            result = subprocess.run(
+                ["python", temp_path],
+                capture_output=True,
+                text=True,
+                timeout=30
+            )
+            if result.returncode == 0:
+                return True, "Chart generated and saved successfully."
+            else:
+                return False, f"Chart script failed: {result.stderr[:200]}"
+        finally:
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
+                
+    except Exception as e:
+        return False, f"Error generating chart: {str(e)[:200]}"
 
-_COOLDOWN_SECONDS: int = 12
+_COOLDOWN_SECONDS: int = 60
 
 
 def run(state: GraphState) -> dict[str, Any]:

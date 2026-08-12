@@ -28,15 +28,7 @@ class LLMRouter:
     def _get_fallback_config(self, original_config: LLMConfig) -> Optional[LLMConfig]:
         """Determine the next fallback provider/model."""
         if original_config.provider == "groq":
-            if original_config.model == "llama-3.3-70b-versatile":
-                # Fallback to smaller groq model
-                return LLMConfig(
-                    provider="groq",
-                    model="llama-3.1-8b-instant",
-                    temperature=original_config.temperature,
-                    max_tokens=original_config.max_tokens
-                )
-            elif os.getenv("GEMINI_API_KEY"):
+            if os.getenv("GEMINI_API_KEY"):
                 # Fallback to gemini
                 return LLMConfig(
                     provider="gemini",

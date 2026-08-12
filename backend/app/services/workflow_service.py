@@ -203,13 +203,14 @@ def create_tasks_from_plan(
             metadata=meta,
         ).model_dump()
 
-    # ?? INJECT REFLECTION & VERIFICATION AGENTS ??
+    # ?? INJECT REFLECTION, VERIFICATION & APPROVAL AGENTS ??
     # Identify all writer tasks in the generated plan
-    writer_task_ids = [tid for tid, t in tasks.items() if t.get("agent") == AgentType.WRITER.value]
+    writer_task_ids = [tid for tid, t in tasks.items() if t.get("agent") == AgentType.WRITER or t.get("agent") == AgentType.WRITER.value]
     
     for writer_id in writer_task_ids:
         reflection_id = f"reflection_for_{writer_id}"
         verification_id = f"verification_for_{writer_id}"
+        approval_id = f"approval_for_{writer_id}"
         
         # 1. Create a Reflection task that depends on the Writer
         tasks[reflection_id] = Task(
@@ -243,13 +244,29 @@ def create_tasks_from_plan(
             metadata={"workflow_position": "verification_gate"}
         ).model_dump()
         
-        # 3. Update any downstream tasks to depend on Verification instead of Writer
+        # 3. Create an Approval task (HITL) that depends on Verification
+        tasks[approval_id] = Task(
+            id=approval_id,
+            title="Human-in-the-Loop Review",
+            description="Gatekeeper for manual human approval before proceeding.",
+            agent=AgentType.APPROVAL,
+            priority=Priority.CRITICAL,
+            depends_on=[verification_id],
+            execution_metadata=ExecutionMetadata(
+                estimated_duration_s=0.1,  # Fast execution, pauses state
+                estimated_token_usage=0,
+            ),
+            tags=["approval", "hitl", "gatekeeper"],
+            metadata={"workflow_position": "approval_gate"}
+        ).model_dump()
+        
+        # 4. Update any downstream tasks to depend on Approval instead of Writer
         for tid, t_dict in tasks.items():
-            if tid in [reflection_id, verification_id]:
+            if tid in [reflection_id, verification_id, approval_id]:
                 continue
             if writer_id in t_dict.get("depends_on", []):
                 t_dict["depends_on"] = [
-                    dep if dep != writer_id else verification_id
+                    dep if dep != writer_id else approval_id
                     for dep in t_dict["depends_on"]
                 ]
 

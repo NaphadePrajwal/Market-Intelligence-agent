@@ -47,3 +47,39 @@ export const fetchWorkflowMetrics = async (workflowId) => {
   const res = await axios.get(`${API_BASE_URL}/workflow/${workflowId}/metrics`)
   return res.data
 }
+
+/**
+ * Fetch pending reviews.
+ */
+export const fetchPendingReviews = async () => {
+  const res = await axios.get(`${API_BASE_URL}/reviews/pending`)
+  return res.data
+}
+
+/**
+ * Fetch stats for HITL dashboard.
+ */
+export const fetchReviewStats = async () => {
+  const res = await axios.get(`${API_BASE_URL}/reviews/stats`)
+  return res.data
+}
+
+/**
+ * Fetch review details.
+ */
+export const fetchReviewDetails = async (workflowId) => {
+  const res = await axios.get(`${API_BASE_URL}/reviews/${workflowId}`)
+  return res.data
+}
+
+/**
+ * Perform a review action: approve, reject, or request-revision.
+ */
+export const performReviewAction = async (workflowId, action, reviewer, comments) => {
+  const res = await axios.post(`${API_BASE_URL}/reviews/${workflowId}/${action}`, {
+    reviewer,
+    comments
+  })
+  return res.data
+}
+

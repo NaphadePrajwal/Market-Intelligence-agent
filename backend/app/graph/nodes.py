@@ -58,6 +58,9 @@ def planner_node(state: WorkflowState) -> dict[str, Any]:
         Partial state dict: tasks, planner_output, metadata, workflow_status, logs.
     """
     now = datetime.now()
+    
+    if state.tasks:
+        return {}
 
     # 1. Adapter dict - planner_agent uses dict access
     agent_ctx: dict[str, Any] = {
@@ -108,6 +111,7 @@ def planner_node(state: WorkflowState) -> dict[str, Any]:
                 output_data={"topic": state.user_query},
                 actual_duration_s=elapsed,
             )
+            workflow_status = WorkflowStatus.EXECUTING
             
         pipeline_tasks["planner_task"] = planner_task.model_dump()
 

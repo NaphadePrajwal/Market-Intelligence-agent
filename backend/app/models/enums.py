@@ -75,6 +75,7 @@ class WorkflowStatus(str, Enum):
     CREATED   = "created"   # WorkflowState initialised, no nodes have run
     PLANNING  = "planning"  # Planner node is active
     EXECUTING = "executing" # At least one non-planner node is active
+    WAITING_APPROVAL = "waiting_approval" # Paused for human review (HITL)
     COMPLETED = "completed" # All tasks done, report saved
     FAILED    = "failed"    # At least one fatal task failure, pipeline aborted
     CANCELLED = "cancelled" # Externally stopped
@@ -97,4 +98,5 @@ class AgentType(str, Enum):
     WRITER   = "writer"    # Executive Writer
     REFLECTION = "reflection" # Autonomous quality evaluator
     VERIFICATION = "verification" # Factual verification and hallucination detection
+    APPROVAL = "approval"  # Human-in-the-loop gatekeeper
     EDITOR   = "editor"    # Senior Editorial Director

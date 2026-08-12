@@ -174,6 +174,8 @@ class ExecutionEngine:
         
         for update in updates:
             for k, v in update.items():
+                if k in ("running_task_ids", "completed_task_ids", "failed_task_ids"):
+                    continue
                 if isinstance(v, list):
                     mega_update.setdefault(k, []).extend(v)
                 elif isinstance(v, dict):
@@ -182,6 +184,31 @@ class ExecutionEngine:
                     mega_update[k] = v
             if update.get("failed_node"):
                 fatal_failure = True
+
+        # Recompute task ID lists perfectly from the new state.tasks + mega_update["tasks"]
+        # Since running_task_ids, completed_task_ids, failed_task_ids lack operator.add,
+        # we must replace them with the exact correct lists.
+        final_tasks = dict(state.tasks)
+        if "tasks" in mega_update:
+            final_tasks.update(mega_update["tasks"])
+            
+        new_running = []
+        new_completed = []
+        new_failed = []
+        
+        from app.models.enums import TaskStatus
+        for tid, t_dict in final_tasks.items():
+            st = t_dict.get("status")
+            if st == TaskStatus.RUNNING.value:
+                new_running.append(tid)
+            elif st == TaskStatus.COMPLETED.value:
+                new_completed.append(tid)
+            elif st == TaskStatus.FAILED.value:
+                new_failed.append(tid)
+                
+        mega_update["running_task_ids"] = new_running
+        mega_update["completed_task_ids"] = new_completed
+        mega_update["failed_task_ids"] = new_failed
 
         mega_update.setdefault("metadata", {})
         current_batch = state.metadata.get("parallel_batch_number", 0) + 1

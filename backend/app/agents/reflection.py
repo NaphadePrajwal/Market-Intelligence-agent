@@ -140,7 +140,8 @@ def run(state: Any) -> dict[str, Any]:
         
         # Find downstream tasks waiting on CURRENT reflection task
         for tid, t_raw in all_tasks.items():
-            if t_raw.get("status") in ["PLANNED", "READY"]:
+            status_val = getattr(t_raw.get("status"), "value", t_raw.get("status"))
+            if status_val in ["planned", "ready", "PLANNED", "READY"]:
                 deps = t_raw.get("depends_on", [])
                 if current_task_id in deps:
                     # Update dependency

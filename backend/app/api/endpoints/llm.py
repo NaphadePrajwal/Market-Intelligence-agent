@@ -21,7 +21,7 @@ async def health_check() -> Dict[str, Any]:
     try:
         from app.llm.providers.groq_provider import GroqProvider
         from app.llm.config import LLMConfig
-        groq_provider = GroqProvider(LLMConfig(provider="groq", model="llama-3.1-8b-instant"))
+        groq_provider = GroqProvider(LLMConfig(provider="groq", model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")))
         groq_health = groq_provider.health_check()
     except Exception:
         groq_health = False

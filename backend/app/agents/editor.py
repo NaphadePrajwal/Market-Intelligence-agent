@@ -33,6 +33,7 @@ from app.agents.research_crew import (
     _build_llm,
     _persist_report,
 )
+from app.llm.router import router
 
 from app.graph.state import GraphState
 
@@ -52,7 +53,7 @@ def _run_final_revision(
     """Stub: return draft unchanged (real implementation would call LLM for revisions)."""
     return report_draft
 
-_COOLDOWN_SECONDS: int = 12
+_COOLDOWN_SECONDS: int = 60
 
 
 def run(state: GraphState) -> dict[str, Any]:

@@ -18,6 +18,10 @@ def hybrid_retrieval_node(state: WorkflowState) -> Dict[str, Any]:
     """
     logger.info(f"[hybrid_retrieval_node] Executing for workflow {state.workflow_id}")
     
+    if state.tasks:
+        logger.info(f"[hybrid_retrieval_node] Bypassing as tasks already exist (resuming).")
+        return {}
+    
     query = state.user_query
     start_time = time.time()
     

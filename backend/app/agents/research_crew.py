@@ -96,7 +96,7 @@ def _run_researcher(topic: str, llm: BaseChatModel, hybrid_context: str = "") ->
         "\n\nYour task: Research the given market topic thoroughly by:\n"
         "1. Running multiple focused web searches with varied queries "
         "(market size, CAGR, key players, recent news, regulation, trends).\n"
-        "2. Scraping at least 3-4 of the most relevant pages for detailed content.\n"
+        "2. Scraping at most 2 of the most relevant pages for detailed content.\n"
         "3. Extracting and organising: market size & CAGR, 5+ major trends with "
         "supporting figures, key companies with market position insights, significant "
         "news from the last 12-18 months, regulatory/technology risks, and emerging "

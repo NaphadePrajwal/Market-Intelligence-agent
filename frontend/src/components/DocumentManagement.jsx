@@ -10,7 +10,7 @@ export default function DocumentManagement() {
 
   const fetchDocuments = async () => {
     try {
-      const res = await fetch('http://localhost:8000/api/documents/')
+      const res = await fetch('http://localhost:8002/api/documents/')
       if (!res.ok) throw new Error('Failed to fetch documents')
       const data = await res.json()
       setDocuments(data)
@@ -36,7 +36,7 @@ export default function DocumentManagement() {
     formData.append('file', file)
 
     try {
-      const res = await fetch('http://localhost:8000/api/documents/upload', {
+      const res = await fetch('http://localhost:8002/api/documents/upload', {
         method: 'POST',
         body: formData
       })
@@ -57,7 +57,7 @@ export default function DocumentManagement() {
 
   const handleDelete = async (docId) => {
     try {
-      const res = await fetch(`http://localhost:8000/api/documents/${docId}`, {
+      const res = await fetch(`http://localhost:8002/api/documents/${docId}`, {
         method: 'DELETE'
       })
       if (!res.ok) throw new Error('Failed to delete document')

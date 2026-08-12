@@ -5,9 +5,9 @@ import { Clock, Key } from 'lucide-react'
 export default function WorkflowHeader({ summary }) {
   if (!summary) return null
 
-  const isWorking = summary.workflow_status === 'EXECUTING' || summary.workflow_status === 'CREATED'
-  const isDone = summary.workflow_status === 'COMPLETED'
-  const isFailed = summary.workflow_status === 'FAILED'
+  const isWorking = summary.workflow_status === 'executing' || summary.workflow_status === 'created'
+  const isDone = summary.workflow_status === 'completed'
+  const isFailed = summary.workflow_status === 'failed'
 
   const formatElapsed = (s) => {
     if (s == null) return '0s'

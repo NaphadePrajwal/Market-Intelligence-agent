@@ -34,7 +34,7 @@ from app.agents.research_crew import _build_llm, _run_researcher
 from app.graph.state import GraphState
 
 # Inter-stage cooldown (seconds) - Groq TPM rate-limit protection.
-_COOLDOWN_SECONDS: int = 12
+_COOLDOWN_SECONDS: int = 60
 
 
 def run(state: GraphState) -> dict[str, Any]:
